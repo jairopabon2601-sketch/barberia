@@ -2,9 +2,7 @@
 
 namespace App\Exceptions;
 
-use RuntimeException;
-
-class SlotUnavailableException extends RuntimeException
+class SlotUnavailableException extends BookingRuleException
 {
     public function __construct(string $message = 'Esa hora ya no está disponible. Por favor elige otra.')
     {

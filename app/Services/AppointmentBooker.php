@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\AppointmentOrigin;
 use App\Enums\AppointmentStatus;
 use App\Enums\AppointmentType;
+use App\Exceptions\ActiveAppointmentLimitException;
 use App\Exceptions\SlotUnavailableException;
 use App\Models\Appointment;
 use App\Models\Barber;
@@ -24,7 +25,11 @@ use InvalidArgumentException;
  */
 class AppointmentBooker
 {
-    public function __construct(private readonly AvailabilityService $availability) {}
+    public function __construct(
+        private readonly AvailabilityService $availability,
+        private readonly SettingsService $settings,
+        private readonly BookingNotifier $notifier,
+    ) {}
 
     /**
      * @param  array{name: string, phone?: string|null}  $customer
@@ -54,7 +59,7 @@ class AppointmentBooker
             DB::statement('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
         }
 
-        return DB::transaction(function () use ($customer, $services, $duration, $start, $origin, $barber, $now) {
+        $appointment = DB::transaction(function () use ($customer, $services, $duration, $start, $origin, $barber, $now) {
             $chosen = $barber
                 ? $this->lockedValid($barber, $start, $duration, $now)
                 : $this->availability->pickBarber($start, $duration, $now, lock: true);
@@ -68,6 +73,10 @@ class AppointmentBooker
             $model->name = $customer['name'];
             $model->phone = $phone;
             $model->save();
+
+            if ($origin === AppointmentOrigin::Web && $phone) {
+                $this->assertUnderPhoneLimit($model, $now);
+            }
 
             $appointment = Appointment::create([
                 'type' => AppointmentType::Booking,
@@ -90,6 +99,26 @@ class AppointmentBooker
 
             return $appointment->load('services', 'barber', 'customer');
         });
+
+        $this->notifier->confirmed($appointment);
+
+        return $appointment;
+    }
+
+    /** citas_activas_por_telefono: citas futuras agendadas del mismo cliente (con su fila bloqueada). */
+    private function assertUnderPhoneLimit(Customer $customer, ?CarbonInterface $now): void
+    {
+        Customer::whereKey($customer->id)->lockForUpdate()->first();
+
+        $limit = (int) $this->settings->get('citas_activas_por_telefono');
+        $active = Appointment::where('customer_id', $customer->id)
+            ->where('status', AppointmentStatus::Scheduled->value)
+            ->where('starts_at', '>=', CarbonImmutable::instance($now ?? now()))
+            ->count();
+
+        if ($active >= $limit) {
+            throw new ActiveAppointmentLimitException($limit);
+        }
     }
 
     private function lockedValid(Barber $barber, CarbonImmutable $start, int $duration, ?CarbonInterface $now): ?Barber

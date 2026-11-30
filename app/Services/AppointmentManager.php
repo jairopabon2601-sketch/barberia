@@ -1,0 +1,88 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\AppointmentStatus;
+use App\Exceptions\BookingRuleException;
+use App\Exceptions\SlotUnavailableException;
+use App\Models\Appointment;
+use App\Services\Availability\AvailabilityService;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\DB;
+
+/** Cambios y cancelaciones iniciadas por el cliente (con su límite de tiempo). */
+class AppointmentManager
+{
+    public function __construct(
+        private readonly AvailabilityService $availability,
+        private readonly SettingsService $settings,
+        private readonly BookingNotifier $notifier,
+    ) {}
+
+    /** ¿Todavía puede el cliente cambiar o cancelar esta cita? */
+    public function customerCanChange(Appointment $appointment, ?CarbonInterface $now = null): bool
+    {
+        $now = CarbonImmutable::instance($now ?? now());
+        $limit = $this->settings->get('limite_cambio_cliente');
+
+        return $appointment->status === AppointmentStatus::Scheduled
+            && $now <= CarbonImmutable::instance($appointment->starts_at)->subMinutes($limit);
+    }
+
+    public function cancelByCustomer(Appointment $appointment, ?CarbonInterface $now = null): Appointment
+    {
+        return DB::transaction(function () use ($appointment, $now) {
+            $locked = Appointment::whereKey($appointment->id)->lockForUpdate()->firstOrFail();
+            $this->assertCanChange($locked, $now);
+
+            $locked->update(['status' => AppointmentStatus::Canceled, 'canceled_by' => 'cliente', 'cancel_reason' => null]);
+
+            return $locked;
+        });
+    }
+
+    /**
+     * Mueve la cita a otra hora (misma duración) con el mismo bloqueo y
+     * validación que una reserva nueva; el barbero puede cambiar.
+     */
+    public function reschedule(Appointment $appointment, CarbonInterface $newStart, ?CarbonInterface $now = null): Appointment
+    {
+        $newStart = CarbonImmutable::instance($newStart);
+
+        $result = DB::transaction(function () use ($appointment, $newStart, $now) {
+            $locked = Appointment::whereKey($appointment->id)->lockForUpdate()->firstOrFail();
+            $this->assertCanChange($locked, $now);
+            $duration = $locked->durationMinutes();
+
+            $barber = $this->availability->pickBarber($newStart, $duration, $now, lock: true, ignoreAppointmentId: $locked->id);
+            if (! $barber) {
+                throw new SlotUnavailableException;
+            }
+
+            $locked->update([
+                'barber_id' => $barber->id,
+                'starts_at' => $newStart,
+                'ends_at' => $newStart->addMinutes($duration),
+            ]);
+
+            return $locked;
+        });
+
+        $this->notifier->rescheduled($result);
+
+        return $result;
+    }
+
+    private function assertCanChange(Appointment $appointment, ?CarbonInterface $now): void
+    {
+        if ($appointment->status !== AppointmentStatus::Scheduled) {
+            throw new BookingRuleException('Esta cita ya no se puede modificar.');
+        }
+        if (! $this->customerCanChange($appointment, $now)) {
+            $hours = $this->settings->get('limite_cambio_cliente') / 60;
+            $texto = $hours >= 1 ? rtrim(rtrim(number_format($hours, 1, ',', ''), '0'), ',').' h' : $this->settings->get('limite_cambio_cliente').' min';
+            throw new BookingRuleException("Ya no puedes cambiar ni cancelar por la web: faltan menos de {$texto} para tu cita. Comunícate con la barbería.");
+        }
+    }
+}

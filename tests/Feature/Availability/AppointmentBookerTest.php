@@ -7,6 +7,7 @@ use App\Models\Customer;
 use App\Models\Service;
 use App\Services\AppointmentBooker;
 use App\Services\ScheduleService;
+use App\Services\SettingsService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -38,6 +39,7 @@ it('crea la cita sumando la duración de varios servicios y copia duración y pr
 });
 
 it('reutiliza al cliente por teléfono normalizado', function () {
+    app(SettingsService::class)->update(['citas_activas_por_telefono' => 2]);
     $this->booker->book($this->customer, [$this->corte->id], ($this->at)('09:00'), now: $this->now);
     $this->booker->book(['name' => 'Juan P.', 'phone' => '+57 300-123-4567'], [$this->corte->id], ($this->at)('15:00'), now: $this->now);
 

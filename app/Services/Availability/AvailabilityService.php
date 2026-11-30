@@ -31,23 +31,23 @@ class AvailabilityService
     ) {}
 
     /** Horas válidas (según el intervalo configurado) para un barbero en una fecha. */
-    public function slotsForBarber(Barber $barber, CarbonInterface $date, int $duration, ?CarbonInterface $now = null): Collection
+    public function slotsForBarber(Barber $barber, CarbonInterface $date, int $duration, ?CarbonInterface $now = null, ?int $ignoreAppointmentId = null): Collection
     {
         $now = $this->now($now);
         $date = CarbonImmutable::instance($date)->startOfDay();
-        $ctx = $this->context($barber, $date);
+        $ctx = $this->context($barber, $date, false, $ignoreAppointmentId);
 
         return $this->slotsFromContext($ctx, $duration, $now);
     }
 
     /** Horas válidas con al menos un barbero activo (unión), sin repetir. */
-    public function slotsForDate(CarbonInterface $date, int $duration, ?CarbonInterface $now = null): Collection
+    public function slotsForDate(CarbonInterface $date, int $duration, ?CarbonInterface $now = null, ?int $ignoreAppointmentId = null): Collection
     {
         $now = $this->now($now);
         $date = CarbonImmutable::instance($date)->startOfDay();
 
         return $this->activeBarbers()
-            ->flatMap(fn (Barber $b) => $this->slotsFromContext($this->context($b, $date), $duration, $now))
+            ->flatMap(fn (Barber $b) => $this->slotsFromContext($this->context($b, $date, false, $ignoreAppointmentId), $duration, $now))
             ->unique(fn (CarbonImmutable $t) => $t->timestamp)
             ->sortBy(fn (CarbonImmutable $t) => $t->timestamp)
             ->values();
@@ -58,7 +58,7 @@ class AvailabilityService
      *
      * @return Collection<int, CarbonImmutable>
      */
-    public function availableDates(int $duration, ?CarbonInterface $now = null): Collection
+    public function availableDates(int $duration, ?CarbonInterface $now = null, ?int $ignoreAppointmentId = null): Collection
     {
         $now = $this->now($now);
         $days = (int) $this->settings->get('anticipacion_maxima');
@@ -66,7 +66,31 @@ class AvailabilityService
 
         for ($i = 0; $i <= $days; $i++) {
             $date = $now->startOfDay()->addDays($i);
-            if ($this->slotsForDate($date, $duration, $now)->isNotEmpty()) {
+            if ($this->slotsForDate($date, $duration, $now, $ignoreAppointmentId)->isNotEmpty()) {
+                $dates->push($date);
+            }
+        }
+
+        return $dates;
+    }
+
+    /**
+     * Días de la ventana de reserva en que algún barbero activo atiende
+     * (aunque no queden horas): son los días para los que se puede reservar
+     * o inscribirse en la lista de espera.
+     *
+     * @return Collection<int, CarbonImmutable>
+     */
+    public function openDays(?CarbonInterface $now = null): Collection
+    {
+        $now = $this->now($now);
+        $days = (int) $this->settings->get('anticipacion_maxima');
+        $barbers = $this->activeBarbers();
+        $dates = collect();
+
+        for ($i = 0; $i <= $days; $i++) {
+            $date = $now->startOfDay()->addDays($i);
+            if ($barbers->contains(fn (Barber $b) => $this->schedules->isOpen($b, $date))) {
                 $dates->push($date);
             }
         }
