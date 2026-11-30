@@ -38,7 +38,7 @@ final class DayContext
 
         $appointments = Appointment::query()
             ->where('barber_id', $barber->id)
-            ->occupying()
+            ->blocking()
             ->where('starts_at', '<', $dayEnd)
             ->where('ends_at', '>=', $dayStart)
             ->when($ignoreAppointmentId, fn ($q) => $q->whereKeyNot($ignoreAppointmentId))

@@ -1,5 +1,7 @@
 <?php
 
+use App\Services\GapService;
+use App\Services\QueueService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -9,3 +11,5 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('waitlist:expire')->dailyAt('00:05');
+Schedule::call(fn () => app(QueueService::class)->notifyUpcoming())->name('fila:avisar-turno-cercano')->everyMinute()->withoutOverlapping();
+Schedule::call(fn () => app(GapService::class)->autoOpen())->name('huecos:apertura-automatica')->everyMinute()->withoutOverlapping();

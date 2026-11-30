@@ -74,6 +74,33 @@ class AppointmentManager
         return $result;
     }
 
+    /**
+     * "Liberar cupo": el barbero cancela una cita o a alguien de la fila, con
+     * motivo opcional y opción de avisar al cliente.
+     */
+    public function cancelByBarber(Appointment $appointment, ?string $reason = null, bool $notifyCustomer = false): Appointment
+    {
+        $canceled = DB::transaction(function () use ($appointment, $reason) {
+            $locked = Appointment::whereKey($appointment->id)->lockForUpdate()->firstOrFail();
+            if (! in_array($locked->status, [AppointmentStatus::Scheduled, AppointmentStatus::Queued], true)) {
+                throw new BookingRuleException('Este turno ya no se puede cancelar.');
+            }
+            $locked->update([
+                'status' => AppointmentStatus::Canceled,
+                'canceled_by' => 'barbero',
+                'cancel_reason' => filled($reason) ? mb_substr(trim($reason), 0, 255) : null,
+            ]);
+
+            return $locked;
+        });
+
+        if ($notifyCustomer) {
+            $this->notifier->canceled($canceled);
+        }
+
+        return $canceled;
+    }
+
     private function assertCanChange(Appointment $appointment, ?CarbonInterface $now): void
     {
         if ($appointment->status !== AppointmentStatus::Scheduled) {

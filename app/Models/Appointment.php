@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['type', 'origin', 'barber_id', 'customer_id', 'starts_at', 'ends_at', 'status', 'canceled_by', 'cancel_reason', 'amount_charged', 'arrived_at', 'finished_at'])]
+#[Fillable(['type', 'origin', 'barber_id', 'customer_id', 'starts_at', 'ends_at', 'status', 'canceled_by', 'cancel_reason', 'amount_charged', 'arrived_at', 'started_at', 'finished_at'])]
 class Appointment extends Model
 {
     use HasFactory;
@@ -26,6 +26,7 @@ class Appointment extends Model
             'starts_at' => 'datetime',
             'ends_at' => 'datetime',
             'arrived_at' => 'datetime',
+            'started_at' => 'datetime',
             'finished_at' => 'datetime',
             'amount_charged' => 'integer',
         ];
@@ -49,6 +50,18 @@ class Appointment extends Model
     public function scopeOccupying(Builder $query): Builder
     {
         return $query->whereIn('status', array_map(fn ($s) => $s->value, AppointmentStatus::occupying()));
+    }
+
+    /**
+     * Lo que bloquea la agenda para reservas: las citas reservadas y lo que se
+     * está atendiendo ahora (incluida la fila). La fila en espera no bloquea:
+     * se reacomoda alrededor de las citas.
+     */
+    public function scopeBlocking(Builder $query): Builder
+    {
+        return $query->occupying()->where(fn ($q) => $q
+            ->where('type', AppointmentType::Booking->value)
+            ->orWhere('status', AppointmentStatus::InService->value));
     }
 
     public function durationMinutes(): int

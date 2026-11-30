@@ -136,13 +136,18 @@ describe('hueco libre mínimo', function () {
         expect(($this->valid)('10:25'))->toBeTrue()->and(($this->valid)('10:24'))->toBeFalse();
     });
 
+    it('la fila en espera no bloquea reservas (se reacomoda alrededor de las citas)', function () {
+        ($this->book)('10:00')->update(['type' => 'fila', 'status' => AppointmentStatus::Queued]);
+        expect(($this->valid)('10:00'))->toBeTrue();
+    });
+
     it('no exige hueco contra el inicio ni el cierre del horario', function () {
         ($this->book)('12:30'); // termina 12:55, cierre 13:00
         expect(($this->valid)('09:00'))->toBeTrue();
     });
 
-    it('las citas de la fila no cuentan para el hueco mínimo pero sí ocupan tiempo', function () {
-        ($this->book)('10:00')->update(['type' => 'fila']);
+    it('lo que se atiende de la fila no cuenta para el hueco mínimo pero sí ocupa tiempo', function () {
+        ($this->book)('10:00')->update(['type' => 'fila', 'status' => AppointmentStatus::InService]);
         expect(($this->valid)('10:25'))->toBeTrue()->and(($this->valid)('10:20'))->toBeFalse();
     });
 });
