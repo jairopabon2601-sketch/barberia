@@ -64,6 +64,7 @@ Un barbero solo opera **su** agenda; el administrador puede indicar `barber_id` 
 |---|---|
 | `GET /panel` | Todo el panel: `next` (qué proponer), `queue`, `agenda`, `gaps`, `stats`, `contingency`. Pensado para consultarse cada pocos segundos. |
 | `GET /barbers` | Barberos activos (para anotar en la fila). |
+| `GET /calendar?month=2026-12&date=2026-12-14` | Calendario: reservas por día del mes (`total`, `pending`, `done`, `canceled`, `open`) y, con `date`, el detalle de ese día (`with_canceled=1` incluye canceladas). El administrador puede pasar `barber_id` (sin él ve todos); un barbero solo ve la suya. |
 | `POST /appointments/{id}/attend` | Atender (registra la llegada). |
 | `POST /appointments/{id}/finish` | Finalizar. Cuerpo opcional `{"amount": 18000}`; si falta, cobra la suma de los servicios. |
 | `POST /appointments/{id}/no-show` | "No llegó" (solo pasada la tolerancia). |

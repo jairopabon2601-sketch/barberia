@@ -32,6 +32,7 @@ Route::livewire('reserva/{appointment}', 'pages::booking-manage')->middleware('s
 
 Route::middleware(['auth', 'role:admin,barbero'])->group(function () {
     Route::livewire('dashboard', 'pages::panel')->name('dashboard');
+    Route::livewire('calendario', 'pages::calendar')->name('calendar');
 });
 
 require __DIR__.'/settings.php';

@@ -46,6 +46,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
         Route::get('panel', [V1\PanelController::class, 'show'])->name('panel');
         Route::get('barbers', [V1\PanelController::class, 'barbers'])->name('barbers');
+        Route::get('calendar', [V1\CalendarController::class, 'show'])->name('calendar');
 
         Route::post('appointments/{appointment}/attend', [V1\AppointmentActionController::class, 'attend'])->name('appointments.attend');
         Route::post('appointments/{appointment}/finish', [V1\AppointmentActionController::class, 'finish'])->name('appointments.finish');
