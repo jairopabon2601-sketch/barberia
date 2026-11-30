@@ -16,6 +16,7 @@ class SendNotification implements ShouldQueue
 
     public function __construct(public int $logId) {}
 
+    /** @return list<int> */
     public function backoff(): array
     {
         return [30, 120];

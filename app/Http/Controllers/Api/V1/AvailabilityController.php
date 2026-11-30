@@ -37,6 +37,6 @@ class AvailabilityController extends Controller
     {
         $request->validate(['service_ids' => ['required', 'array', 'min:1'], 'service_ids.*' => ['integer']]);
 
-        return (int) $catalog->selection($request->query('service_ids'))->sum('duration_minutes');
+        return (int) $catalog->selection(array_values(array_map('intval', (array) $request->query('service_ids'))))->sum('duration_minutes');
     }
 }

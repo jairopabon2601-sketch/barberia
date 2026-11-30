@@ -13,6 +13,23 @@ jobs:
   ci:
     runs-on: ubuntu-latest
 
+    # Las pruebas necesitan MariaDB (bloqueo de filas en las reservas simultáneas); no sirve SQLite.
+    services:
+      mariadb:
+        image: mariadb:11
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: barberia
+          MARIADB_USER: barberia
+          MARIADB_PASSWORD: barberia
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -30,6 +47,10 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
+
+      - name: Prepare test database
+        run: |
+          mysql --protocol=tcp -h127.0.0.1 -uroot -proot -e "create database if not exists barberia_test character set utf8mb4 collate utf8mb4_unicode_ci; grant all on barberia_test.* to 'barberia'@'%'; flush privileges;"
 
       - name: Setup Application
         run: composer setup

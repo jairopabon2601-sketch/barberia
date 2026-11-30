@@ -23,13 +23,13 @@ class QueueController extends Controller
             'barber_id' => ['nullable', 'integer', 'exists:barbers,id'],
         ]);
 
-        $barber = ! empty($data['barber_id']) ? Barber::findOrFail($data['barber_id']) : null;
+        $barber = ! empty($data['barber_id']) ? Barber::findOrFail((int) $data['barber_id']) : null;
         if ($barber && ! $request->user()->isAdmin() && ! $access->canAccess($request->user(), $barber)) {
             // un barbero puede anotar a la fila de otro barbero (no ve su agenda), solo si está activo
             abort_unless($barber->is_active, 422, 'Ese barbero no está activo.');
         }
 
-        $entry = $queue->join(['name' => trim($data['name']), 'phone' => $data['phone'] ?? null], array_map('intval', $data['service_ids']), $barber);
+        $entry = $queue->join(['name' => trim($data['name']), 'phone' => $data['phone'] ?? null], array_values(array_map('intval', $data['service_ids'])), $barber);
         $position = $queue->entries($entry->barber)->firstWhere('appointment.id', $entry->id);
 
         return response()->json(['data' => Presenter::queueEntry($position)], 201);

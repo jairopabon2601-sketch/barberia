@@ -31,6 +31,7 @@ final class DayContext
         public readonly int $bookedMinutes,
     ) {}
 
+    /** @param list<array{start: CarbonImmutable, end: CarbonImmutable}> $ranges */
     public static function load(Barber $barber, CarbonInterface $date, array $ranges, int $cleanup, bool $lock = false, ?int $ignoreAppointmentId = null): self
     {
         $dayStart = CarbonImmutable::instance($date)->startOfDay();
@@ -56,7 +57,7 @@ final class DayContext
             $booked += $a->durationMinutes();
         }
 
-        $contingencies = Contingency::query()
+        $contingencies = array_values(Contingency::query()
             ->where('barber_id', $barber->id)
             ->where('starts_at', '<', $dayEnd)
             ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', $dayStart))
@@ -64,9 +65,9 @@ final class DayContext
             ->map(fn (Contingency $c) => [
                 'start' => CarbonImmutable::instance($c->starts_at),
                 'end' => $c->ends_at ? CarbonImmutable::instance($c->ends_at) : $dayEnd,
-            ])->all();
+            ])->all());
 
-        $openGaps = GapOpening::query()
+        $openGaps = array_values(GapOpening::query()
             ->where('barber_id', $barber->id)
             ->active()
             ->where('starts_at', '<', $dayEnd)
@@ -75,7 +76,7 @@ final class DayContext
             ->map(fn (GapOpening $g) => [
                 'start' => CarbonImmutable::instance($g->starts_at),
                 'end' => CarbonImmutable::instance($g->ends_at),
-            ])->all();
+            ])->all());
 
         return new self($ranges, $occupied, $contingencies, $openGaps, $booked);
     }

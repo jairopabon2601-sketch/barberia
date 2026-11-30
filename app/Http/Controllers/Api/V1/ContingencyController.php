@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Exceptions\BookingRuleException;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Presenter;
+use App\Models\Barber;
 use App\Services\BarberAccess;
 use App\Services\ContingencyService;
 use Carbon\CarbonImmutable;
@@ -61,7 +62,7 @@ class ContingencyController extends Controller
         return response()->json(['data' => Presenter::contingency($r['contingency']), 'canceled' => $r['canceled']], 201);
     }
 
-    private function barber(Request $request)
+    private function barber(Request $request): Barber
     {
         return $this->access->resolve($request->user(), $request->integer('barber_id') ?: null);
     }

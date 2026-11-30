@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Actualiza la app a la última versión. Copia a deploy/update.sh y: chmod +x deploy/update.sh
+set -euo pipefail
+cd /var/www/barberia
+
+php artisan down --retry=60
+trap 'php artisan up' EXIT   # sale del modo mantenimiento aunque algo falle
+
+git pull --ff-only
+composer install --no-dev --optimize-autoloader --no-interaction
+npm ci && npm run build
+php artisan migrate --force
+php artisan optimize
+sudo supervisorctl restart barberia-worker:*   # el worker debe reiniciarse para tomar el código nuevo
+
+echo "Actualización lista."

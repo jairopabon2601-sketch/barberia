@@ -50,6 +50,7 @@ class AuthController extends Controller
         return response()->json(['message' => 'Sesión cerrada.']);
     }
 
+    /** @return array<string, mixed> */
     private function user(User $user): array
     {
         return ['id' => $user->id, 'name' => $user->name, 'email' => $user->email, 'role' => $user->role->value, 'barber_id' => $user->barber?->id];

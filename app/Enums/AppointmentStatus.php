@@ -13,6 +13,7 @@ enum AppointmentStatus: string
     case Canceled = 'cancelado';
 
     /** Estados que ocupan tiempo en la agenda del barbero. */
+    /** @return list<self> */
     public static function occupying(): array
     {
         return [self::Scheduled, self::Queued, self::InService, self::Postponed, self::Completed];

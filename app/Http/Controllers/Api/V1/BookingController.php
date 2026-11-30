@@ -26,7 +26,7 @@ class BookingController extends Controller
 
         $appointment = $booker->book(
             ['name' => trim($data['name']), 'phone' => $data['phone']],
-            array_map('intval', $data['service_ids']),
+            array_values(array_map('intval', $data['service_ids'])),
             CarbonImmutable::parse($data['starts_at']),
         );
 

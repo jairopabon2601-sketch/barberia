@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Copia diaria de la base de datos. Copia este archivo a deploy/backup.sh, ajusta y dale permisos: chmod +x deploy/backup.sh
+# Las credenciales salen de ~/.my.cnf del usuario que lo corre (no las pongas en el script):
+#   [client]
+#   user=barberia
+#   password=UNA-CLAVE-LARGA
+set -euo pipefail
+
+DB="barberia"
+DEST="/var/backups/barberia"
+KEEP_DAYS=14
+
+mkdir -p "$DEST"
+mysqldump --single-transaction --quick --routines "$DB" | gzip > "$DEST/$DB-$(date +%F).sql.gz"
+find "$DEST" -name "$DB-*.sql.gz" -mtime +"$KEEP_DAYS" -delete
+
+echo "$(date -Is) copia lista: $DEST/$DB-$(date +%F).sql.gz"
+# IMPORTANTE: copia también estos archivos FUERA del servidor (rsync, rclone, S3...).

@@ -1,0 +1,6 @@
+# crontab -u www-data -e
+# Scheduler de Laravel (recordatorios, avisos de la fila, huecos automáticos, vencimientos)
+* * * * * cd /var/www/barberia && php artisan schedule:run >> /dev/null 2>&1
+
+# Copia de seguridad de la base de datos todos los días a las 3:00
+0 3 * * * /var/www/barberia/deploy/backup.sh >> /var/log/barberia-backup.log 2>&1

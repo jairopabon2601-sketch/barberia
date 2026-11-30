@@ -28,7 +28,7 @@ class ScheduleService
         $date = CarbonImmutable::instance($date)->startOfDay();
         $barberId = $barber && $barber->hasOwnSchedule() ? $barber->id : null;
 
-        return Schedule::query()
+        return array_values(Schedule::query()
             ->where('barber_id', $barberId)
             ->where('weekday', $date->isoWeekday())
             ->orderBy('start_time')
@@ -37,7 +37,7 @@ class ScheduleService
                 'start' => $date->setTimeFromTimeString($s->start_time),
                 'end' => $date->setTimeFromTimeString($s->end_time),
             ])
-            ->all();
+            ->all());
     }
 
     public function isOpen(?Barber $barber, CarbonInterface $date): bool
@@ -96,7 +96,10 @@ class ScheduleService
         Schedule::where('barber_id', $barber->id)->delete();
     }
 
-    /** @return list<array{weekday: int, start_time: string, end_time: string}> */
+    /**
+     * @param  array<int|string, mixed>  $week
+     * @return list<array{weekday: int, start_time: string, end_time: string}>
+     */
     private function validated(array $week): array
     {
         $rows = [];

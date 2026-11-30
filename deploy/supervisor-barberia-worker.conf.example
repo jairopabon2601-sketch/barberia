@@ -1,0 +1,14 @@
+; /etc/supervisor/conf.d/barberia-worker.conf
+[program:barberia-worker]
+process_name=%(program_name)s_%(process_num)02d
+command=php /var/www/barberia/artisan queue:work --sleep=3 --tries=3 --max-time=3600
+directory=/var/www/barberia
+user=www-data
+numprocs=1
+autostart=true
+autorestart=true
+stopasgroup=true
+killasgroup=true
+stopwaitsecs=3600
+redirect_stderr=true
+stdout_logfile=/var/www/barberia/storage/logs/worker.log

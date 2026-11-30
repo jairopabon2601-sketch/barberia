@@ -146,7 +146,7 @@ class AppointmentManager
 
         return app(AppointmentBooker::class)->book(
             ['name' => $canceled->customer->name, 'phone' => $canceled->customer->phone],
-            $canceled->services->pluck('service_id')->all(),
+            array_values(array_map('intval', $canceled->services->pluck('service_id')->all())),
             $newStart,
             now: $now,
         );

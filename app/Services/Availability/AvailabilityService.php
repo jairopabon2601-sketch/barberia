@@ -30,7 +30,11 @@ class AvailabilityService
         private readonly ScheduleService $schedules,
     ) {}
 
-    /** Horas válidas (según el intervalo configurado) para un barbero en una fecha. */
+    /**
+     * Horas válidas (según el intervalo configurado) para un barbero en una fecha.
+     *
+     * @return Collection<int, CarbonImmutable>
+     */
     public function slotsForBarber(Barber $barber, CarbonInterface $date, int $duration, ?CarbonInterface $now = null, ?int $ignoreAppointmentId = null): Collection
     {
         $now = $this->now($now);
@@ -40,7 +44,11 @@ class AvailabilityService
         return $this->slotsFromContext($ctx, $duration, $now);
     }
 
-    /** Horas válidas con al menos un barbero activo (unión), sin repetir. */
+    /**
+     * Horas válidas con al menos un barbero activo (unión), sin repetir.
+     *
+     * @return Collection<int, CarbonImmutable>
+     */
     public function slotsForDate(CarbonInterface $date, int $duration, ?CarbonInterface $now = null, ?int $ignoreAppointmentId = null): Collection
     {
         $now = $this->now($now);
@@ -219,10 +227,10 @@ class AvailabilityService
             if (! $b['booking']) {
                 continue;
             }
-            if ($b['end'] <= $start && ($start->timestamp - $b['end']->timestamp) / 60 < $gap) {
+            if ($b['end'] <= $start && ($start->getTimestamp() - $b['end']->getTimestamp()) / 60 < $gap) {
                 return false;
             }
-            if ($b['start'] >= $blockEnd && ($b['start']->timestamp - $blockEnd->timestamp) / 60 < $gap) {
+            if ($b['start'] >= $blockEnd && ($b['start']->getTimestamp() - $blockEnd->getTimestamp()) / 60 < $gap) {
                 return false;
             }
         }

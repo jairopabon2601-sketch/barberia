@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\Role;
 use App\Models\Barber;
 use App\Models\User;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -24,12 +25,12 @@ class BarberManager
         ];
     }
 
-    /** @param array{name: string, email: string, password?: string|null, is_active?: bool} $data */
+    /** @param array<string, mixed> $data */
     public function save(array $data, ?Barber $barber = null): Barber
     {
         return DB::transaction(function () use ($data, $barber) {
             $active = $data['is_active'] ?? true;
-            $user = $barber?->user ?? new User(['role' => Role::Barber]);
+            $user = ($barber !== null ? $barber->user : null) ?? new User(['role' => Role::Barber]);
 
             $user->fill([
                 'name' => $data['name'],
@@ -39,7 +40,7 @@ class BarberManager
             if (! empty($data['password'])) {
                 $user->password = $data['password'];
             }
-            $user->email_verified_at ??= now();
+            $user->email_verified_at ??= Carbon::instance(now());
             $user->save();
 
             $barber ??= new Barber;

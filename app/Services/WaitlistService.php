@@ -168,7 +168,7 @@ class WaitlistService
                 try {
                     $appointment = app(AppointmentBooker::class)->book(
                         ['name' => $fresh->name, 'phone' => $fresh->phone],
-                        $fresh->service_ids,
+                        array_values($fresh->service_ids),
                         CarbonImmutable::instance($offer->slot_starts_at),
                         now: $now,
                     );

@@ -13,6 +13,12 @@ use Illuminate\Support\Facades\DB;
  */
 class Tx
 {
+    /**
+     * @template T
+     *
+     * @param  Closure(): T  $callback
+     * @return T
+     */
     public static function run(Closure $callback)
     {
         if (DB::transactionLevel() === 0) {

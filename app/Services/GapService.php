@@ -12,6 +12,7 @@ use App\Models\Service;
 use App\Support\Tx;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Collection;
 
 /**
  * Huecos libres entre citas que el barbero abre para reserva en la web.
@@ -163,7 +164,11 @@ class GapService
         return (int) Service::active()->min('duration_minutes') + (int) $this->settings->get('tiempo_limpieza');
     }
 
-    private function push(array &$out, CarbonImmutable $start, CarbonImmutable $end, int $minLen, $openings): void
+    /**
+     * @param  list<array{start: CarbonImmutable, end: CarbonImmutable, minutes: int, opening: GapOpening|null}>  $out
+     * @param  Collection<int, GapOpening>  $openings
+     */
+    private function push(array &$out, CarbonImmutable $start, CarbonImmutable $end, int $minLen, Collection $openings): void
     {
         $minutes = (int) $start->diffInMinutes($end, true);
         if ($minutes < $minLen) {

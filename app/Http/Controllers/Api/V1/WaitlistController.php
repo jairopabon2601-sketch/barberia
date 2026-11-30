@@ -28,7 +28,7 @@ class WaitlistController extends Controller
 
         $entry = $waitlist->join(
             ['name' => trim($data['name']), 'phone' => $data['phone']],
-            array_map('intval', $data['service_ids']),
+            array_values(array_map('intval', $data['service_ids'])),
             CarbonImmutable::parse($data['date']),
             WaitlistSlot::from($data['slot']),
         );

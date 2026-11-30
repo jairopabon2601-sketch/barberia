@@ -13,6 +13,7 @@ use App\Services\Queue\QueueScheduler;
 use App\Support\Tx;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Lo que hace el barbero en su turno: botón "Siguiente", atender, finalizar
@@ -195,12 +196,14 @@ class AttendanceService
         };
     }
 
+    /** @return array{kind: string, appointment: Appointment|null, overdue: bool, next_cita: Appointment|null, waiting: int, message: string} */
     private function result(string $kind, ?Appointment $appointment, bool $overdue, string $message, ?Appointment $nextCita = null, int $waiting = 0): array
     {
         return ['kind' => $kind, 'appointment' => $appointment, 'overdue' => $overdue, 'next_cita' => $nextCita, 'waiting' => $waiting, 'message' => $message];
     }
 
-    private function base(Barber $barber)
+    /** @return Builder<Appointment> */
+    private function base(Barber $barber): Builder
     {
         return Appointment::query()->with(['customer', 'services'])->where('barber_id', $barber->id);
     }

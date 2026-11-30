@@ -13,6 +13,7 @@ use InvalidArgumentException;
 class SettingsService
 {
     /** Memoria por petición/job (el servicio es scoped): evita escribir caché dentro de transacciones. */
+    /** @var array<string, string|null>|null */
     private ?array $stored = null;
 
     /** @var array<string, array{default: int|null, label: string, unit: string, min: int, nullable?: bool, help?: string}> */
@@ -45,7 +46,10 @@ class SettingsService
         return $values;
     }
 
-    /** @param list<string> $keys */
+    /**
+     * @param  list<string>  $keys
+     * @return array<string, int|null>
+     */
     public function only(array $keys): array
     {
         return array_intersect_key($this->all(), array_flip($keys));

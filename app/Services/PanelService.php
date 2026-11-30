@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Enums\AppointmentStatus;
 use App\Models\Appointment;
 use App\Models\Barber;
+use App\Models\Contingency;
+use App\Models\GapOpening;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -19,7 +21,11 @@ class PanelService
         private readonly ContingencyService $contingencies,
     ) {}
 
-    /** Citas y atenciones de hoy (sin canceladas ni la fila en espera). */
+    /**
+     * Citas y atenciones de hoy (sin canceladas ni la fila en espera).
+     *
+     * @return Collection<int, Appointment>
+     */
     public function agenda(Barber $barber, ?CarbonInterface $now = null): Collection
     {
         $now = CarbonImmutable::instance($now ?? now());
@@ -42,6 +48,9 @@ class PanelService
         return ['count' => (clone $done)->count(), 'amount' => (int) (clone $done)->sum('amount_charged')];
     }
 
+    /**
+     * @return array{barber: Barber, now: CarbonImmutable, next: array{kind: string, appointment: Appointment|null, overdue: bool, next_cita: Appointment|null, waiting: int, message: string}, queue: Collection<int, array{position: int, appointment: Appointment, start: CarbonImmutable, end: CarbonImmutable, fits_today: bool}>, agenda: Collection<int, Appointment>, gaps: list<array{start: CarbonImmutable, end: CarbonImmutable, minutes: int, opening: GapOpening|null}>, stats: array{count: int, amount: int}, contingency: Contingency|null}
+     */
     public function snapshot(Barber $barber, ?CarbonInterface $now = null): array
     {
         $now = CarbonImmutable::instance($now ?? now());

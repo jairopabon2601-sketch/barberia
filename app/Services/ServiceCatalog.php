@@ -20,7 +20,7 @@ class ServiceCatalog
         ];
     }
 
-    /** @param array{name: string, duration_minutes: int, price: int, is_active?: bool} $data */
+    /** @param array<string, mixed> $data */
     public function save(array $data, ?Service $service = null): Service
     {
         $service ??= new Service;

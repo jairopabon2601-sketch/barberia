@@ -18,16 +18,19 @@ class Presenter
         return $d?->toIso8601String();
     }
 
+    /** @return array<string, mixed> */
     public static function service(Service $s): array
     {
         return ['id' => $s->id, 'name' => $s->name, 'duration_minutes' => $s->duration_minutes, 'price' => $s->price, 'is_active' => $s->is_active];
     }
 
+    /** @return array<string, mixed> */
     public static function barber(Barber $b): array
     {
         return ['id' => $b->id, 'name' => $b->name, 'is_active' => $b->is_active, 'email' => $b->user?->email, 'has_own_schedule' => $b->hasOwnSchedule()];
     }
 
+    /** @return array<string, mixed> */
     public static function appointment(Appointment $a, bool $withCustomer = true): array
     {
         $a->loadMissing('services', 'barber', 'customer');
@@ -52,6 +55,10 @@ class Presenter
         ];
     }
 
+    /**
+     * @param  array{position: int, appointment: Appointment, start: CarbonInterface, end: CarbonInterface, fits_today: bool}  $e
+     * @return array<string, mixed>
+     */
     public static function queueEntry(array $e): array
     {
         return [
@@ -63,6 +70,10 @@ class Presenter
         ];
     }
 
+    /**
+     * @param  array{start: CarbonInterface, end: CarbonInterface, minutes: int, opening: GapOpening|null}  $g
+     * @return array<string, mixed>
+     */
     public static function gap(array $g): array
     {
         return [
@@ -75,21 +86,28 @@ class Presenter
         ];
     }
 
+    /** @return array<string, mixed> */
     public static function opening(GapOpening $o): array
     {
         return ['id' => $o->id, 'barber_id' => $o->barber_id, 'starts_at' => self::date($o->starts_at), 'ends_at' => self::date($o->ends_at), 'is_automatic' => $o->is_automatic, 'closed_at' => self::date($o->closed_at)];
     }
 
+    /** @return array<string, mixed>|null */
     public static function contingency(?Contingency $c): ?array
     {
         return $c ? ['id' => $c->id, 'type' => $c->type->value, 'reason' => $c->reason, 'barber_id' => $c->barber_id, 'starts_at' => self::date($c->starts_at), 'ends_at' => self::date($c->ends_at)] : null;
     }
 
+    /** @return array<string, mixed> */
     public static function waitlist(WaitlistEntry $e): array
     {
         return ['id' => $e->id, 'name' => $e->name, 'date' => $e->date->toDateString(), 'slot' => $e->slot->value, 'status' => $e->status->value, 'duration_minutes' => $e->duration_minutes];
     }
 
+    /**
+     * @param  array{kind: string, appointment: Appointment|null, overdue: bool, next_cita: Appointment|null, waiting: int, message: string}  $n
+     * @return array<string, mixed>
+     */
     public static function next(array $n): array
     {
         return [

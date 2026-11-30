@@ -54,6 +54,7 @@ class User extends Authenticatable implements PasskeyUser
         ];
     }
 
+    /** @return HasOne<Barber, $this> */
     public function barber(): HasOne
     {
         return $this->hasOne(Barber::class);

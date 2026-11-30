@@ -159,7 +159,7 @@ class ContingencyService
      * cuanto una ya empieza después, el resto queda como estaba.
      * Lo que no cabe hoy (cierre) se cancela con enlace para reprogramar.
      *
-     * @return array{moved: Collection, canceled: Collection}
+     * @return array{moved: Collection<int, array{appointment: Appointment, old_start: CarbonImmutable}>, canceled: Collection<int, Appointment>}
      */
     private function reflow(Barber $barber, CarbonImmutable $from, CarbonImmutable $cursor, bool $pending): array
     {
@@ -214,7 +214,11 @@ class ContingencyService
         return ['moved' => $moved, 'canceled' => $canceled];
     }
 
-    /** Envía los mensajes a los clientes afectados (después de confirmar la transacción). */
+    /**
+     * Envía los mensajes a los clientes afectados (después de confirmar la transacción).
+     *
+     * @param  array{moved: Collection<int, array{appointment: Appointment, old_start: CarbonImmutable}>, canceled: Collection<int, Appointment>}  $changes
+     */
     private function announce(array $changes, ?string $movedType): void
     {
         foreach ($changes['moved'] as $m) {
@@ -239,7 +243,11 @@ class ContingencyService
         return [$day->isSameDay($now) ? $now : $day, $day->addDay()];
     }
 
-    /** Citas y fila que se cancelarían: todo lo pendiente del barbero en la ventana. */
+    /**
+     * Citas y fila que se cancelarían: todo lo pendiente del barbero en la ventana.
+     *
+     * @return Collection<int, Appointment>
+     */
     private function dayAppointments(Barber $barber, CarbonImmutable $from, CarbonImmutable $to): Collection
     {
         return Appointment::with('customer', 'services')
