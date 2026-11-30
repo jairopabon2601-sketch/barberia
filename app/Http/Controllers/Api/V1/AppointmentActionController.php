@@ -8,6 +8,7 @@ use App\Models\Appointment;
 use App\Services\AppointmentManager;
 use App\Services\AttendanceService;
 use App\Services\BarberAccess;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -45,6 +46,24 @@ class AppointmentActionController extends Controller
         $data = $request->validate(['reason' => ['nullable', 'string', 'max:255'], 'notify' => ['nullable', 'boolean']]);
 
         return $this->respond($manager->cancelByBarber($appointment, $data['reason'] ?? null, (bool) ($data['notify'] ?? false)));
+    }
+
+    /** Horas libres a las que se puede mover una reserva (mismo barbero). `?date=YYYY-MM-DD`. */
+    public function slots(Request $request, Appointment $appointment, AppointmentManager $manager): JsonResponse
+    {
+        $this->authorizeFor($request, $appointment);
+        $request->validate(['date' => ['required', 'date_format:Y-m-d']]);
+
+        return response()->json(['data' => $manager->moveOptions($appointment, CarbonImmutable::parse($request->query('date')))->map->toIso8601String()->values()]);
+    }
+
+    /** Mueve una reserva a otra hora con el mismo barbero (409 si esa hora no está disponible). */
+    public function move(Request $request, Appointment $appointment, AppointmentManager $manager): JsonResponse
+    {
+        $this->authorizeFor($request, $appointment);
+        $data = $request->validate(['starts_at' => ['required', 'date'], 'notify' => ['nullable', 'boolean']]);
+
+        return $this->respond($manager->moveByBarber($appointment, CarbonImmutable::parse($data['starts_at']), (bool) ($data['notify'] ?? true)));
     }
 
     private function authorizeFor(Request $request, Appointment $appointment): void

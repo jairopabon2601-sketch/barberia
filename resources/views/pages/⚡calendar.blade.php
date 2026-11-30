@@ -1,6 +1,10 @@
 <?php
 
+use App\Exceptions\BookingRuleException;
+use App\Models\Appointment;
 use App\Models\Barber;
+use App\Services\AppointmentManager;
+use Flux\Flux;
 use Illuminate\Auth\Access\AuthorizationException;
 use App\Services\BarberAccess;
 use App\Services\CalendarService;
@@ -14,6 +18,17 @@ new #[Title('Calendario')] class extends Component {
     public string $selected = '';   // Y-m-d
     public string $barberId = '';   // '' = todos (solo administrador)
     public bool $showCanceled = false;
+
+    // Liberar cupo
+    public ?int $releaseId = null;
+    public string $releaseReason = '';
+    public bool $releaseNotify = false;
+
+    // Mover reserva
+    public ?int $moveId = null;
+    public string $moveDate = '';
+    public ?string $moveTime = null;
+    public bool $moveNotify = true;
 
     public function mount(): void
     {
@@ -85,6 +100,94 @@ new #[Title('Calendario')] class extends Component {
     public function updatedBarberId(): void
     {
         unset($this->scope, $this->summary, $this->dayList);
+    }
+
+    // ---- acciones sobre una reserva ----
+
+    /** La reserva debe ser de una agenda a la que el usuario tiene acceso. */
+    private function appointment(int $id): Appointment
+    {
+        $appointment = Appointment::with(['customer', 'barber', 'services'])->findOrFail($id);
+        abort_unless(app(BarberAccess::class)->canAccess(auth()->user(), $appointment->barber), 403, 'Esa reserva no es de tu agenda.');
+
+        return $appointment;
+    }
+
+    private function refreshData(): void
+    {
+        unset($this->summary, $this->dayList, $this->moveOptions);
+    }
+
+    public function openRelease(int $id): void
+    {
+        $a = $this->appointment($id);
+        $this->releaseId = $a->id;
+        $this->releaseReason = '';
+        $this->releaseNotify = (bool) $a->customer->phone;
+        Flux::modal('release')->show();
+    }
+
+    public function release(): void
+    {
+        try {
+            app(AppointmentManager::class)->cancelByBarber($this->appointment((int) $this->releaseId), $this->releaseReason, $this->releaseNotify);
+            Flux::modal('release')->close();
+            Flux::toast(variant: 'success', text: 'Cupo liberado.');
+        } catch (BookingRuleException $e) {
+            Flux::toast(variant: 'danger', text: $e->getMessage());
+        }
+        $this->refreshData();
+    }
+
+    public function openMove(int $id): void
+    {
+        $a = $this->appointment($id);
+        $this->moveId = $a->id;
+        $this->moveDate = $a->starts_at->toDateString();
+        $this->moveTime = null;
+        $this->moveNotify = (bool) $a->customer->phone;
+        $this->resetErrorBag();
+        unset($this->moveOptions);
+        Flux::modal('move')->show();
+    }
+
+    public function updatedMoveDate(): void
+    {
+        $this->moveTime = null;
+        unset($this->moveOptions);
+    }
+
+    /** Horas libres (con el mismo barbero) del día elegido. */
+    #[Computed]
+    public function moveOptions(): array
+    {
+        if (! $this->moveId || ! $this->moveDate) {
+            return [];
+        }
+
+        return app(AppointmentManager::class)->moveOptions($this->appointment($this->moveId), CarbonImmutable::parse($this->moveDate))
+            ->map->format('H:i')->values()->all();
+    }
+
+    public function move(): void
+    {
+        if (! $this->moveId || ! $this->moveDate || ! $this->moveTime) {
+            $this->addError('moveTime', 'Elige el día y la hora.');
+
+            return;
+        }
+        try {
+            app(AppointmentManager::class)->moveByBarber($this->appointment($this->moveId), CarbonImmutable::parse($this->moveDate.' '.$this->moveTime), $this->moveNotify);
+            Flux::modal('move')->close();
+            Flux::toast(variant: 'success', text: 'Reserva movida.');
+            $this->selected = $this->moveDate;
+            $this->month = CarbonImmutable::parse($this->moveDate)->format('Y-m');
+            unset($this->monthStart);
+        } catch (BookingRuleException $e) {
+            $this->moveTime = null;
+            $this->addError('moveTime', $e->getMessage());
+        }
+        $this->refreshData();
     }
 
     public function select(string $date): void
@@ -187,9 +290,51 @@ new #[Title('Calendario')] class extends Component {
                         <a href="tel:{{ $a->customer->phone }}" class="shrink-0 rounded-lg border border-line px-3 py-1.5 text-xs text-fg hover:border-lime" aria-label="Llamar a {{ $a->customer->name }}">Llamar</a>
                     @endif
                 </div>
+                @if (in_array($a->status, [\App\Enums\AppointmentStatus::Scheduled, \App\Enums\AppointmentStatus::Postponed], true) && $a->starts_at->isFuture())
+                    <div class="-mt-1 mb-1 grid grid-cols-2 gap-2 ps-2">
+                        <flux:button size="sm" wire:click="openMove({{ $a->id }})" data-test="move-{{ $a->id }}">Mover</flux:button>
+                        <flux:button size="sm" wire:click="openRelease({{ $a->id }})" data-test="release-{{ $a->id }}">Liberar cupo</flux:button>
+                    </div>
+                @endif
             @empty
                 <p class="rounded-2xl border border-dashed border-line p-4 text-sm text-muted" data-test="day-empty">No hay reservas este día.</p>
             @endforelse
         </section>
     @endif
+
+    <flux:modal name="release" class="w-full max-w-sm">
+        <form wire:submit="release" class="space-y-5">
+            <flux:heading size="lg">Liberar cupo</flux:heading>
+            <flux:text>Se cancela esta reserva y su hora queda libre.</flux:text>
+            <flux:input wire:model="releaseReason" label="Motivo (opcional)" />
+            <flux:switch wire:model="releaseNotify" label="Avisar al cliente" />
+            <flux:button type="submit" variant="primary" class="w-full" data-test="release-confirm">Cancelar reserva</flux:button>
+        </form>
+    </flux:modal>
+
+    <flux:modal name="move" class="w-full max-w-md">
+        <form wire:submit="move" class="space-y-5">
+            <flux:heading size="lg">Mover reserva</flux:heading>
+            <flux:text>Se mueve con el mismo barbero, respetando el horario y el hueco libre entre citas.</flux:text>
+            <flux:input type="date" wire:model.live="moveDate" label="Día" min="{{ now()->toDateString() }}" data-test="move-date" />
+            @if ($moveDate)
+                @php $options = $this->moveOptions; @endphp
+                @if ($options)
+                    <div class="grid max-h-52 grid-cols-4 gap-2 overflow-y-auto pe-1" data-test="move-slots">
+                        @foreach ($options as $t)
+                            <button type="button" wire:key="mt-{{ $t }}" wire:click="$set('moveTime', '{{ $t }}')"
+                                class="rounded-lg border py-2 text-sm {{ $moveTime === $t ? 'border-lime bg-lime text-lime-ink' : 'border-line bg-surface hover:border-lime' }}">
+                                {{ \Carbon\Carbon::createFromFormat('H:i', $t)->format('g:i') }}
+                            </button>
+                        @endforeach
+                    </div>
+                @else
+                    <p class="text-sm text-muted" data-test="move-none">No hay horas libres ese día para este barbero.</p>
+                @endif
+            @endif
+            @error('moveTime') <p class="text-sm text-brick" data-test="move-error">{{ $message }}</p> @enderror
+            <flux:switch wire:model="moveNotify" label="Avisar al cliente" />
+            <flux:button type="submit" variant="primary" class="w-full" :disabled="! $moveTime" data-test="move-confirm">Mover reserva</flux:button>
+        </form>
+    </flux:modal>
 </div>

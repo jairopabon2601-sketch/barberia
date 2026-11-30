@@ -3,13 +3,16 @@
 namespace App\Services;
 
 use App\Enums\AppointmentStatus;
+use App\Enums\AppointmentType;
 use App\Exceptions\BookingRuleException;
 use App\Exceptions\SlotUnavailableException;
 use App\Models\Appointment;
+use App\Models\Barber;
 use App\Services\Availability\AvailabilityService;
 use App\Support\Tx;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Collection;
 
 /** Cambios y cancelaciones iniciadas por el cliente (con su límite de tiempo). */
 class AppointmentManager
@@ -114,6 +117,55 @@ class AppointmentManager
         $this->waitlist->offerFreedSlot($canceled->starts_at);
 
         return $canceled;
+    }
+
+    /**
+     * Horas a las que el barbero puede mover esta reserva en una fecha (con el mismo barbero).
+     *
+     * @return Collection<int, CarbonImmutable>
+     */
+    public function moveOptions(Appointment $appointment, CarbonInterface $date, ?CarbonInterface $now = null): Collection
+    {
+        return $this->availability->slotsForBarber($appointment->barber, $date, $appointment->durationMinutes(), $now, $appointment->id, staff: true);
+    }
+
+    /**
+     * El barbero (o el administrador) mueve una reserva a otra hora, con el MISMO barbero y las
+     * mismas reglas que una reserva nueva (cruces, hueco libre mínimo, horario, contingencias),
+     * sin la anticipación del cliente. La hora anterior queda libre y se ofrece a la lista de espera.
+     *
+     * @throws SlotUnavailableException
+     */
+    public function moveByBarber(Appointment $appointment, CarbonInterface $newStart, bool $notifyCustomer = true, ?CarbonInterface $now = null): Appointment
+    {
+        $newStart = CarbonImmutable::instance($newStart);
+        $now = CarbonImmutable::instance($now ?? now());
+        $oldStart = null;
+
+        $moved = Tx::run(function () use ($appointment, $newStart, $now, &$oldStart) {
+            $locked = Appointment::whereKey($appointment->id)->lockForUpdate()->firstOrFail();
+            if (! in_array($locked->status, [AppointmentStatus::Scheduled, AppointmentStatus::Postponed], true) || $locked->type !== AppointmentType::Booking) {
+                throw new BookingRuleException('Solo se pueden mover reservas agendadas.');
+            }
+            $barber = Barber::whereKey($locked->barber_id)->lockForUpdate()->firstOrFail();
+            $duration = $locked->durationMinutes();
+
+            if (! $this->availability->isSlotValid($barber, $newStart, $duration, $now, lock: true, ignoreAppointmentId: $locked->id, staff: true)) {
+                throw new SlotUnavailableException('Esa hora no está disponible para este barbero. Elige otra.');
+            }
+
+            $oldStart = CarbonImmutable::instance($locked->starts_at);
+            $locked->update(['starts_at' => $newStart, 'ends_at' => $newStart->addMinutes($duration), 'status' => AppointmentStatus::Scheduled]);
+
+            return $locked;
+        });
+
+        if ($notifyCustomer) {
+            $this->notifier->rescheduled($moved);
+        }
+        $this->waitlist->offerFreedSlot($oldStart, $now);
+
+        return $moved;
     }
 
     /** El cliente acepta la nueva hora que le propuso el barbero. */

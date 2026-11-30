@@ -51,6 +51,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('appointments/{appointment}/attend', [V1\AppointmentActionController::class, 'attend'])->name('appointments.attend');
         Route::post('appointments/{appointment}/finish', [V1\AppointmentActionController::class, 'finish'])->name('appointments.finish');
         Route::post('appointments/{appointment}/no-show', [V1\AppointmentActionController::class, 'noShow'])->name('appointments.no-show');
+        Route::get('appointments/{appointment}/slots', [V1\AppointmentActionController::class, 'slots'])->name('appointments.slots');
+        Route::post('appointments/{appointment}/move', [V1\AppointmentActionController::class, 'move'])->name('appointments.move');
         Route::post('appointments/{appointment}/cancel', [V1\AppointmentActionController::class, 'cancel'])->name('appointments.cancel');
 
         Route::post('queue', [V1\QueueController::class, 'store'])->name('queue.store');

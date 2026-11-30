@@ -68,6 +68,8 @@ Un barbero solo opera **su** agenda; el administrador puede indicar `barber_id` 
 | `POST /appointments/{id}/attend` | Atender (registra la llegada). |
 | `POST /appointments/{id}/finish` | Finalizar. Cuerpo opcional `{"amount": 18000}`; si falta, cobra la suma de los servicios. |
 | `POST /appointments/{id}/no-show` | "No llegó" (solo pasada la tolerancia). |
+| `GET /appointments/{id}/slots?date=YYYY-MM-DD` | Horas libres a las que se puede **mover** una reserva (mismo barbero; sin la anticipación del cliente, solo horas futuras). |
+| `POST /appointments/{id}/move` | Mueve la reserva a otra hora con el mismo barbero. Cuerpo `{"starts_at": "...", "notify": true}`. `409` si esa hora no está disponible. |
 | `POST /appointments/{id}/cancel` | Liberar cupo. Cuerpo `{"reason": "...", "notify": true}`. |
 | `POST /queue` | Anotar en la fila. `name`, `phone` (opcional), `service_ids[]`, `barber_id` (vacío = el primero libre). |
 | `POST /gaps` | Abrir un hueco a la web: `starts_at`, `ends_at` (deben ser un hueco libre acotado por citas; ver `panel.gaps`). |

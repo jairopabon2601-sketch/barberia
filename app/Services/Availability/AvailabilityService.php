@@ -32,16 +32,18 @@ class AvailabilityService
 
     /**
      * Horas válidas (según el intervalo configurado) para un barbero en una fecha.
+     * Con $staff = true (el barbero o el administrador mueven una reserva) no se exige la
+     * anticipación mínima ni la máxima del cliente: basta con que la hora sea futura.
      *
      * @return Collection<int, CarbonImmutable>
      */
-    public function slotsForBarber(Barber $barber, CarbonInterface $date, int $duration, ?CarbonInterface $now = null, ?int $ignoreAppointmentId = null): Collection
+    public function slotsForBarber(Barber $barber, CarbonInterface $date, int $duration, ?CarbonInterface $now = null, ?int $ignoreAppointmentId = null, bool $staff = false): Collection
     {
         $now = $this->now($now);
         $date = CarbonImmutable::instance($date)->startOfDay();
         $ctx = $this->context($barber, $date, false, $ignoreAppointmentId);
 
-        return $this->slotsFromContext($ctx, $duration, $now);
+        return $this->slotsFromContext($ctx, $duration, $now, $staff);
     }
 
     /**
@@ -107,12 +109,12 @@ class AvailabilityService
     }
 
     /** ¿Es válida la hora exacta $start para ese barbero? Con $lock lee las citas con bloqueo (FOR UPDATE). */
-    public function isSlotValid(Barber $barber, CarbonInterface $start, int $duration, ?CarbonInterface $now = null, bool $lock = false, ?int $ignoreAppointmentId = null): bool
+    public function isSlotValid(Barber $barber, CarbonInterface $start, int $duration, ?CarbonInterface $now = null, bool $lock = false, ?int $ignoreAppointmentId = null, bool $staff = false): bool
     {
         $start = CarbonImmutable::instance($start);
         $ctx = $this->context($barber, $start, $lock, $ignoreAppointmentId);
 
-        return $this->withinBookingWindow($start, $this->now($now)) && $this->fits($ctx, $start, $duration);
+        return $this->withinBookingWindow($start, $this->now($now), $staff) && $this->fits($ctx, $start, $duration);
     }
 
     /**
@@ -167,8 +169,12 @@ class AvailabilityService
         );
     }
 
-    private function withinBookingWindow(CarbonImmutable $start, CarbonImmutable $now): bool
+    private function withinBookingWindow(CarbonImmutable $start, CarbonImmutable $now, bool $staff = false): bool
     {
+        if ($staff) {
+            return $start >= $now;
+        }
+
         $earliest = $now->addMinutes((int) $this->settings->get('anticipacion_minima'));
         $latest = $now->addDays((int) $this->settings->get('anticipacion_maxima'));
 
@@ -176,14 +182,14 @@ class AvailabilityService
     }
 
     /** @return Collection<int, CarbonImmutable> */
-    private function slotsFromContext(DayContext $ctx, int $duration, CarbonImmutable $now): Collection
+    private function slotsFromContext(DayContext $ctx, int $duration, CarbonImmutable $now, bool $staff = false): Collection
     {
         $interval = max(1, (int) $this->settings->get('intervalo_horarios'));
         $slots = collect();
 
         foreach ($ctx->ranges as $range) {
             for ($t = $range['start']; $t < $range['end']; $t = $t->addMinutes($interval)) {
-                if ($this->withinBookingWindow($t, $now) && $this->fits($ctx, $t, $duration)) {
+                if ($this->withinBookingWindow($t, $now, $staff) && $this->fits($ctx, $t, $duration)) {
                     $slots->push($t);
                 }
             }

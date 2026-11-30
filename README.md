@@ -9,7 +9,7 @@ Aplicación web (y PWA instalable) para una barbería que atiende **con reserva 
 | Rol | Puede |
 |---|---|
 | **Cliente** (sin cuenta) | Elegir servicios, ver días y horas válidas, reservar con nombre y celular, recibir confirmación y recordatorio, cambiar o cancelar con un enlace firmado (hasta 2 h antes), anotarse en la lista de espera de un día lleno. |
-| **Barbero** | Ver su agenda y su fila en vivo, un **calendario** con las reservas de los próximos días, botón **Siguiente**, atender / finalizar con valor cobrado, "no llegó", anotar a quien llega sin reserva, liberar cupos, abrir huecos a la web, pausar / posponer / cancelar el día. |
+| **Barbero** | Ver su agenda y su fila en vivo, un **calendario** con las reservas de los próximos días (desde ahí puede mover o liberar una reserva), botón **Siguiente**, atender / finalizar con valor cobrado, "no llegó", anotar a quien llega sin reserva, liberar cupos, abrir huecos a la web, pausar / posponer / cancelar el día. |
 | **Administrador** | Todo lo del barbero (también atiende) y además: servicios, barberos, horarios (general y por barbero, con almuerzo), reglas, y el registro de mensajes enviados. |
 
 ## Stack
