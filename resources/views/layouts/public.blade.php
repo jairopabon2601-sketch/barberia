@@ -12,7 +12,10 @@
                     </span>
                     {{ config('app.name') }}
                 </a>
-                <a href="{{ route('login') }}" class="text-xs text-muted hover:text-fg">Personal</a>
+                <div class="flex items-center gap-4">
+                    <button type="button" data-install-app hidden class="rounded-lg border border-line px-3 py-1.5 text-xs text-fg hover:border-lime">Instalar app</button>
+                    <a href="{{ route('login') }}" class="text-xs text-muted hover:text-fg">Personal</a>
+                </div>
             </div>
         </header>
         <main class="mx-auto w-full max-w-xl px-4 py-6">

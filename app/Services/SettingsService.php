@@ -45,6 +45,12 @@ class SettingsService
         return $values;
     }
 
+    /** @param list<string> $keys */
+    public function only(array $keys): array
+    {
+        return array_intersect_key($this->all(), array_flip($keys));
+    }
+
     public function get(string $key): ?int
     {
         if (! isset(self::DEFINITIONS[$key])) {

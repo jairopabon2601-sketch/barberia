@@ -32,6 +32,21 @@ class BookingNotifier
         $this->send('cita_recordatorio', $appointment, 'Hola {name}, te recordamos tu cita en '.config('app.name').': {when} ({services}). Si no puedes venir, cancélala o cámbiala aquí para liberar el cupo: {url}');
     }
 
+    /**
+     * Enlaces firmados de la API pública para gestionar una cita (la app agrega
+     * `&date=YYYY-MM-DD` al de `slots`; el resto va con cuerpo JSON).
+     *
+     * @return array<string, string>
+     */
+    public function apiLinks(Appointment $appointment): array
+    {
+        $days = app(SettingsService::class)->get('anticipacion_maxima');
+        $expires = max($appointment->starts_at->copy()->addDay(), now()->addDays($days));
+        $sign = fn (string $route) => URL::temporarySignedRoute("api.v1.bookings.$route", $expires, ['appointment' => $appointment->id]);
+
+        return ['show' => $sign('show'), 'slots' => $sign('slots'), 'reschedule' => $sign('reschedule'), 'cancel' => $sign('cancel'), 'confirm' => $sign('confirm'), 'rebook' => $sign('rebook'), 'web' => $this->manageUrl($appointment)];
+    }
+
     /** La pausa terminó y su cita se corrió (sin pedir confirmación). */
     public function shifted(Appointment $appointment, CarbonInterface $oldStart): void
     {

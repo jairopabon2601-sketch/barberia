@@ -10,6 +10,8 @@ use App\Models\Service;
 use App\Services\AppointmentManager;
 use App\Enums\ContingencyType;
 use App\Services\AttendanceService;
+use App\Services\BarberAccess;
+use App\Services\PanelService;
 use App\Services\ContingencyService;
 use App\Services\GapService;
 use App\Services\QueueService;
@@ -55,10 +57,9 @@ new #[Title('Panel')] class extends Component {
     public function barber(): ?Barber
     {
         $barber = $this->barberId ? Barber::find($this->barberId) : null;
-        $user = auth()->user();
 
         // Un barbero solo ve su propio panel; el administrador puede ver el de cualquiera.
-        return ($barber && ($user->isAdmin() || $barber->user_id === $user->id)) ? $barber : null;
+        return ($barber && app(BarberAccess::class)->canAccess(auth()->user(), $barber)) ? $barber : null;
     }
 
     #[Computed]
@@ -88,11 +89,7 @@ new #[Title('Panel')] class extends Component {
     #[Computed]
     public function agenda()
     {
-        return Appointment::with(['customer', 'services'])
-            ->where('barber_id', $this->barber->id)
-            ->whereDate('starts_at', now()->toDateString())
-            ->whereNotIn('status', [AppointmentStatus::Canceled->value, AppointmentStatus::Queued->value])
-            ->orderBy('starts_at')->get();
+        return app(PanelService::class)->agenda($this->barber);
     }
 
     #[Computed]
@@ -122,11 +119,7 @@ new #[Title('Panel')] class extends Component {
     #[Computed]
     public function stats(): array
     {
-        $done = Appointment::where('barber_id', $this->barber->id)
-            ->where('status', AppointmentStatus::Completed->value)
-            ->whereDate('finished_at', now()->toDateString());
-
-        return ['count' => (clone $done)->count(), 'amount' => (int) (clone $done)->sum('amount_charged')];
+        return app(PanelService::class)->stats($this->barber);
     }
 
     // ---- acciones ----

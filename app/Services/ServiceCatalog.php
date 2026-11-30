@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Exceptions\BookingRuleException;
 use App\Models\Service;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 
 class ServiceCatalog
@@ -25,6 +27,23 @@ class ServiceCatalog
         $service->fill($data)->save();
 
         return $service;
+    }
+
+    /**
+     * Servicios activos elegidos (sin repetir). Falla si alguno no existe o está inactivo.
+     *
+     * @param  list<int>  $ids
+     * @return Collection<int, Service>
+     */
+    public function selection(array $ids): Collection
+    {
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+        $services = Service::active()->whereIn('id', $ids)->get();
+        if ($ids === [] || $services->count() !== count($ids)) {
+            throw new BookingRuleException('Elige servicios válidos y activos.');
+        }
+
+        return $services;
     }
 
     public function toggle(Service $service): Service
