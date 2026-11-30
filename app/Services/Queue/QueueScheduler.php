@@ -138,7 +138,7 @@ class QueueScheduler
      * @param  list<array{start: CarbonImmutable, end: CarbonImmutable}>  $ranges
      * @param  list<array{start: CarbonImmutable, end: CarbonImmutable}>  $blocks
      */
-    private function place(CarbonImmutable $cursor, int $duration, int $cleanup, array $ranges, array $blocks): ?CarbonImmutable
+    public function place(CarbonImmutable $cursor, int $duration, int $cleanup, array $ranges, array $blocks): ?CarbonImmutable
     {
         $t = $cursor;
 

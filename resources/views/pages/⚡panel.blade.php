@@ -8,7 +8,9 @@ use App\Models\Barber;
 use App\Models\GapOpening;
 use App\Models\Service;
 use App\Services\AppointmentManager;
+use App\Enums\ContingencyType;
 use App\Services\AttendanceService;
+use App\Services\ContingencyService;
 use App\Services\GapService;
 use App\Services\QueueService;
 use Carbon\CarbonImmutable;
@@ -34,6 +36,11 @@ new #[Title('Panel')] class extends Component {
     public ?int $cancelId = null;
     public string $cancelReason = '';
     public bool $cancelNotify = false;
+
+    // Contingencia
+    public string $contingencyReason = '';
+    public $postponeMinutes = 30;
+    public string $cancelDayWhen = 'today';
 
     public function mount(): void
     {
@@ -95,6 +102,24 @@ new #[Title('Panel')] class extends Component {
     }
 
     #[Computed]
+    public function contingency()
+    {
+        return app(ContingencyService::class)->active($this->barber);
+    }
+
+    #[Computed]
+    public function cancelDayDate(): CarbonImmutable
+    {
+        return $this->cancelDayWhen === 'tomorrow' ? CarbonImmutable::tomorrow() : CarbonImmutable::today();
+    }
+
+    #[Computed]
+    public function cancelDayCount(): int
+    {
+        return app(ContingencyService::class)->previewCancelDay($this->barber, $this->cancelDayDate);
+    }
+
+    #[Computed]
     public function stats(): array
     {
         $done = Appointment::where('barber_id', $this->barber->id)
@@ -113,11 +138,12 @@ new #[Title('Panel')] class extends Component {
 
     private function refreshData(): void
     {
-        unset($this->next, $this->queue, $this->agenda, $this->gaps, $this->stats);
+        unset($this->next, $this->queue, $this->agenda, $this->gaps, $this->stats, $this->contingency, $this->cancelDayCount);
     }
 
     private function guard(callable $fn): void
     {
+        abort_unless($this->barber, 403);
         try {
             $fn();
         } catch (BookingRuleException $e) {
@@ -197,6 +223,61 @@ new #[Title('Panel')] class extends Component {
             app(AppointmentManager::class)->cancelByBarber($this->mine($this->cancelId), $this->cancelReason, $this->cancelNotify);
             Flux::modal('cancel')->close();
             Flux::toast(variant: 'success', text: 'Cupo liberado.');
+        });
+    }
+
+    public function openContingency(string $modal): void
+    {
+        $this->contingencyReason = '';
+        $this->postponeMinutes = 30;
+        $this->cancelDayWhen = 'today';
+        unset($this->cancelDayDate, $this->cancelDayCount);
+        $this->resetValidation();
+        Flux::modal($modal)->show();
+    }
+
+    public function updatedCancelDayWhen(): void
+    {
+        unset($this->cancelDayDate, $this->cancelDayCount);
+    }
+
+    public function pause(): void
+    {
+        $this->guard(function () {
+            app(ContingencyService::class)->pause($this->barber, $this->contingencyReason);
+            Flux::modal('pause')->close();
+            Flux::toast(text: 'Pausa activada. No entran reservas nuevas.');
+        });
+    }
+
+    public function resume(): void
+    {
+        $this->guard(function () {
+            $c = $this->contingency;
+            if (! $c || $c->type !== ContingencyType::Pause) {
+                throw new BookingRuleException('No hay una pausa activa.');
+            }
+            $r = app(ContingencyService::class)->resume($c);
+            Flux::toast(variant: 'success', text: "Pausa reanudada ({$r['minutes']} min). Turnos corridos: {$r['moved']}. Cancelados por falta de tiempo: {$r['canceled']}.");
+        });
+    }
+
+    public function postpone(): void
+    {
+        $this->validate(['postponeMinutes' => ['required', 'integer', 'min:5', 'max:480']], [], ['postponeMinutes' => 'retraso']);
+        $this->guard(function () {
+            $r = app(ContingencyService::class)->postpone($this->barber, (int) $this->postponeMinutes, $this->contingencyReason);
+            Flux::modal('postpone')->close();
+            Flux::toast(variant: 'success', text: "Turnos pospuestos: {$r['moved']} clientes avisados para confirmar. Cancelados: {$r['canceled']}.");
+        });
+    }
+
+    public function cancelDay(): void
+    {
+        $this->guard(function () {
+            $r = app(ContingencyService::class)->cancelDay($this->barber, $this->cancelDayDate, $this->contingencyReason);
+            Flux::modal('cancel-day')->close();
+            Flux::toast(variant: 'success', text: "Día cancelado. Clientes avisados con enlace para reprogramar: {$r['canceled']}.");
         });
     }
 
@@ -285,10 +366,34 @@ new #[Title('Panel')] class extends Component {
                 <flux:button variant="primary" class="w-full" wire:click="attend({{ $a->id }})" data-test="attend">Atender</flux:button>
             @elseif ($next['kind'] === 'paused')
                 <p class="text-xs font-semibold uppercase tracking-wide text-brick">Contingencia</p>
-                <p class="text-lg">{{ $next['message'] }}</p>
+                <p class="text-lg" data-test="paused-message">{{ $next['message'] }}</p>
+                @if ($this->contingency?->type === \App\Enums\ContingencyType::Pause)
+                    <flux:button class="w-full !bg-brick !text-white" wire:click="resume" data-test="resume">Reanudar</flux:button>
+                @endif
             @else
                 <p class="text-xs font-semibold uppercase tracking-wide text-muted">Siguiente</p>
                 <p class="text-lg" data-test="next-message">{{ $next['message'] }}</p>
+            @endif
+        </section>
+
+        {{-- Contingencia --}}
+        <section class="rounded-2xl border border-brick/40 bg-surface p-4 space-y-3" data-test="contingency">
+            <h2 class="text-sm font-semibold uppercase tracking-wide text-brick">Contingencia</h2>
+            @if ($this->contingency)
+                <p class="text-sm" data-test="contingency-active">
+                    @switch($this->contingency->type)
+                        @case(\App\Enums\ContingencyType::Pause) Pausa activa desde las {{ $this->contingency->starts_at->format('g:i a') }}. @break
+                        @case(\App\Enums\ContingencyType::Postpone) Pospuesto hasta las {{ $this->contingency->ends_at->format('g:i a') }}. @break
+                        @default Jornada cancelada.
+                    @endswitch
+                    @if ($this->contingency->reason) <span class="text-muted">Motivo: {{ $this->contingency->reason }}</span> @endif
+                </p>
+            @else
+                <div class="grid grid-cols-3 gap-2">
+                    <flux:button size="sm" class="!border-brick/60 !text-brick" wire:click="openContingency('pause')" data-test="open-pause">Pausar</flux:button>
+                    <flux:button size="sm" class="!border-brick/60 !text-brick" wire:click="openContingency('postpone')" data-test="open-postpone">Posponer</flux:button>
+                    <flux:button size="sm" class="!border-brick/60 !text-brick" wire:click="openContingency('cancel-day')" data-test="open-cancel-day">Cancelar día</flux:button>
+                </div>
             @endif
         </section>
 
@@ -394,6 +499,43 @@ new #[Title('Panel')] class extends Component {
             <flux:button type="submit" variant="primary" class="w-full" data-test="finish-confirm">Registrar cobro</flux:button>
         </form>
     </flux:modal>
+
+    @if ($this->barber)
+    <flux:modal name="pause" class="w-full max-w-sm">
+        <form wire:submit="pause" class="space-y-5">
+            <flux:heading size="lg">Pausar</flux:heading>
+            <flux:text>No entran reservas nuevas mientras estés en pausa. Al reanudar, los turnos se corren aprovechando primero los huecos libres.</flux:text>
+            <flux:input wire:model="contingencyReason" label="Motivo (opcional)" />
+            <flux:button type="submit" class="w-full !bg-brick !text-white" data-test="pause-confirm">Pausar ahora</flux:button>
+        </form>
+    </flux:modal>
+
+    <flux:modal name="postpone" class="w-full max-w-sm">
+        <form wire:submit="postpone" class="space-y-5">
+            <flux:heading size="lg">Posponer</flux:heading>
+            <flux:text>Cada cliente afectado recibe la nueva hora y confirma o elige otra con su enlace.</flux:text>
+            <flux:select wire:model="postponeMinutes" label="Retraso">
+                @foreach ([10, 15, 20, 30, 45, 60, 90, 120] as $m) <flux:select.option value="{{ $m }}">{{ $m }} minutos</flux:select.option> @endforeach
+            </flux:select>
+            <flux:input wire:model="contingencyReason" label="Motivo (opcional)" />
+            <flux:button type="submit" class="w-full !bg-brick !text-white" data-test="postpone-confirm">Posponer turnos</flux:button>
+        </form>
+    </flux:modal>
+
+    <flux:modal name="cancel-day" class="w-full max-w-sm">
+        <form wire:submit="cancelDay" class="space-y-5">
+            <flux:heading size="lg">Cancelar el día</flux:heading>
+            <flux:radio.group wire:model.live="cancelDayWhen" variant="segmented">
+                <flux:radio value="today" label="Hoy" />
+                <flux:radio value="tomorrow" label="Mañana" />
+            </flux:radio.group>
+            <flux:text data-test="cancel-day-count">Se cancelarán <strong>{{ $this->cancelDayCount }}</strong> turnos y a cada cliente se le envía un enlace para reprogramar.</flux:text>
+            <flux:input wire:model="contingencyReason" label="Motivo (opcional)" />
+            <flux:button type="submit" class="w-full !bg-brick !text-white" wire:confirm="¿Cancelar la jornada? No se puede deshacer." data-test="cancel-day-confirm">Cancelar el día</flux:button>
+        </form>
+    </flux:modal>
+
+    @endif
 
     <flux:modal name="cancel" class="w-full max-w-sm">
         <form wire:submit="cancel" class="space-y-5">

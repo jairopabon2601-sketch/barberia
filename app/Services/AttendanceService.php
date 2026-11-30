@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\AppointmentStatus;
 use App\Enums\AppointmentType;
+use App\Enums\ContingencyType;
 use App\Exceptions\BookingRuleException;
 use App\Models\Appointment;
 use App\Models\Barber;
@@ -46,7 +47,7 @@ class AttendanceService
         $dayStart = $now->startOfDay();
         $dueCita = $this->base($barber)
             ->where('type', AppointmentType::Booking->value)
-            ->where('status', AppointmentStatus::Scheduled->value)
+            ->whereIn('status', [AppointmentStatus::Scheduled->value, AppointmentStatus::Postponed->value])
             ->where('starts_at', '>=', $dayStart)
             ->where('starts_at', '<=', $now)
             ->orderBy('starts_at')
@@ -54,7 +55,7 @@ class AttendanceService
 
         $nextCita = $this->base($barber)
             ->where('type', AppointmentType::Booking->value)
-            ->where('status', AppointmentStatus::Scheduled->value)
+            ->whereIn('status', [AppointmentStatus::Scheduled->value, AppointmentStatus::Postponed->value])
             ->where('starts_at', '>', $now)
             ->where('starts_at', '<', $dayStart->addDay())
             ->orderBy('starts_at')
@@ -67,18 +68,18 @@ class AttendanceService
             ->get();
         $waiting = $queue->count();
 
-        if ($dueCita) {
-            $overdue = $now > CarbonImmutable::instance($dueCita->starts_at)->addMinutes($tolerance);
-
-            return $this->result('cita', $dueCita, $overdue, $overdue ? '¿Llegó?' : 'Es la hora de esta cita.', $nextCita, $waiting);
-        }
-
         $paused = Contingency::where('barber_id', $barber->id)
             ->where('starts_at', '<=', $now)
             ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', $now))
             ->exists();
         if ($paused) {
-            return $this->result('paused', null, false, 'Hay una contingencia activa. No se proponen turnos.', $nextCita, $waiting);
+            return $this->result('paused', null, false, $this->pausedMessage($barber, $now), $nextCita, $waiting);
+        }
+
+        if ($dueCita) {
+            $overdue = $now > CarbonImmutable::instance($dueCita->starts_at)->addMinutes($tolerance);
+
+            return $this->result('cita', $dueCita, $overdue, $overdue ? '¿Llegó?' : 'Es la hora de esta cita.', $nextCita, $waiting);
         }
 
         foreach ($queue as $entry) {
@@ -109,7 +110,7 @@ class AttendanceService
             Barber::whereKey($appointment->barber_id)->lockForUpdate()->first();
             $locked = Appointment::whereKey($appointment->id)->lockForUpdate()->firstOrFail();
 
-            if (! in_array($locked->status, [AppointmentStatus::Scheduled, AppointmentStatus::Queued], true)) {
+            if (! in_array($locked->status, [AppointmentStatus::Scheduled, AppointmentStatus::Postponed, AppointmentStatus::Queued], true)) {
                 throw new BookingRuleException('Este turno ya no se puede atender.');
             }
             $busy = Appointment::where('barber_id', $locked->barber_id)->where('status', AppointmentStatus::InService->value)->exists();
@@ -169,7 +170,7 @@ class AttendanceService
 
         return DB::transaction(function () use ($appointment, $now, $tolerance) {
             $locked = Appointment::whereKey($appointment->id)->lockForUpdate()->firstOrFail();
-            if ($locked->type !== AppointmentType::Booking || $locked->status !== AppointmentStatus::Scheduled) {
+            if ($locked->type !== AppointmentType::Booking || ! in_array($locked->status, [AppointmentStatus::Scheduled, AppointmentStatus::Postponed], true)) {
                 throw new BookingRuleException('Solo se puede marcar "no llegó" en una cita agendada.');
             }
             if ($now <= CarbonImmutable::instance($locked->starts_at)->addMinutes($tolerance)) {
@@ -179,6 +180,19 @@ class AttendanceService
 
             return $locked;
         });
+    }
+
+    private function pausedMessage(Barber $barber, CarbonImmutable $now): string
+    {
+        $c = Contingency::where('barber_id', $barber->id)->where('starts_at', '<=', $now)
+            ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', $now))->latest('starts_at')->first();
+
+        return match ($c?->type) {
+            ContingencyType::Pause => 'Pausa activa desde las '.$c->starts_at->format('g:i a').'. Al reanudar se corren los turnos.',
+            ContingencyType::Postpone => 'Turnos pospuestos hasta las '.$c->ends_at->format('g:i a').'.',
+            ContingencyType::CancelDay => 'La jornada está cancelada.',
+            default => 'Hay una contingencia activa. No se proponen turnos.',
+        };
     }
 
     private function result(string $kind, ?Appointment $appointment, bool $overdue, string $message, ?Appointment $nextCita = null, int $waiting = 0): array

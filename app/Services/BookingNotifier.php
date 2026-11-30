@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Appointment;
 use App\Notifications\Notifier;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\URL;
 
 /** Mensajes al cliente sobre su cita (texto en español + enlace firmado). */
@@ -12,9 +13,35 @@ class BookingNotifier
     public function __construct(private readonly Notifier $notifier) {}
 
     /** Enlace firmado para ver, cambiar o cancelar. Vence cuando la cita ya pasó. */
-    public function manageUrl(Appointment $appointment): string
+    public function manageUrl(Appointment $appointment, ?CarbonInterface $expires = null): string
     {
-        return URL::temporarySignedRoute('booking.show', $appointment->starts_at->copy()->addDay(), ['appointment' => $appointment->id]);
+        return URL::temporarySignedRoute('booking.show', $expires ?? $appointment->starts_at->copy()->addDay(), ['appointment' => $appointment->id]);
+    }
+
+    /** Enlace para quien debe elegir o confirmar una hora tras una contingencia: dura toda la ventana de reserva. */
+    private function longUrl(Appointment $appointment): string
+    {
+        $days = app(SettingsService::class)->get('anticipacion_maxima');
+
+        return $this->manageUrl($appointment, max($appointment->starts_at->copy()->addDay(), now()->addDays($days)));
+    }
+
+    /** La pausa terminó y su cita se corrió (sin pedir confirmación). */
+    public function shifted(Appointment $appointment, CarbonInterface $oldStart): void
+    {
+        $this->send('cita_corrida', $appointment, 'Hola {name}, por un imprevisto tu cita se corrió: ahora es a las {when} ('.'antes '.$oldStart->format('g:i a').'). Detalles: {url}', $this->longUrl($appointment));
+    }
+
+    /** Hora propuesta tras posponer: el cliente confirma o elige otra. */
+    public function postponed(Appointment $appointment, CarbonInterface $oldStart): void
+    {
+        $this->send('cita_pospuesta', $appointment, 'Hola {name}, el barbero tuvo un imprevisto y tu turno pasó de las '.$oldStart->format('g:i a').' a {when}. ¿Te sirve? Confirma o elige otra hora aquí: {url}', $this->longUrl($appointment));
+    }
+
+    /** Se canceló su turno por contingencia: enlace para reprogramar. */
+    public function dayCanceled(Appointment $appointment): void
+    {
+        $this->send('cita_cancelada_contingencia', $appointment, 'Hola {name}, lamentamos avisarte que no podremos atender tu turno de {when}. Elige una nueva hora aquí: {url}', $this->longUrl($appointment));
     }
 
     public function confirmed(Appointment $appointment): void
@@ -32,7 +59,7 @@ class BookingNotifier
         $this->send('cita_cancelada', $appointment, 'Hola {name}, tu cita del {when} fue cancelada. Cuando quieras, reserva de nuevo en '.url('/').'.');
     }
 
-    private function send(string $type, Appointment $appointment, string $template): void
+    private function send(string $type, Appointment $appointment, string $template, ?string $url = null): void
     {
         $appointment->loadMissing('customer', 'services');
 
@@ -40,7 +67,7 @@ class BookingNotifier
             '{name}' => $appointment->customer->name,
             '{when}' => $this->when($appointment),
             '{services}' => $appointment->services->pluck('name')->join(', '),
-            '{url}' => $this->manageUrl($appointment),
+            '{url}' => $url ?? $this->manageUrl($appointment),
         ]);
 
         $this->notifier->send($type, $appointment->customer->phone, $message, $appointment);

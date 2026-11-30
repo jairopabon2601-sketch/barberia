@@ -40,6 +40,12 @@ new #[Layout('layouts::public'), Title('Tu turno')] class extends Component {
     }
 
     #[Computed]
+    public function canRebook(): bool
+    {
+        return $this->appointment->status === \App\Enums\AppointmentStatus::Canceled && $this->appointment->canceled_by === 'barbero';
+    }
+
+    #[Computed]
     public function days()
     {
         $av = app(AvailabilityService::class);
@@ -117,6 +123,42 @@ new #[Layout('layouts::public'), Title('Tu turno')] class extends Component {
         $this->notice = 'Cambiamos tu turno. Te enviamos la confirmación.';
     }
 
+    public function confirmPostponed(AppointmentManager $manager): void
+    {
+        try {
+            $manager->confirmPostponed($this->appointment);
+        } catch (BookingRuleException $e) {
+            $this->addError('cancel', $e->getMessage());
+
+            return;
+        }
+        unset($this->appointment, $this->canChange);
+        $this->notice = '¡Listo! Confirmaste tu nuevo horario.';
+    }
+
+    /** Reprogramar un turno que canceló el barbero: crea una cita nueva y va a su confirmación. */
+    public function confirmRebook(AppointmentManager $manager, BookingNotifier $notifier)
+    {
+        if (! $this->date || ! $this->time) {
+            return;
+        }
+        try {
+            $new = $manager->rebook($this->appointment, CarbonImmutable::parse($this->date.' '.$this->time));
+        } catch (SlotUnavailableException $e) {
+            $this->time = null;
+            unset($this->timeSlots, $this->days);
+            $this->addError('time', $e->getMessage());
+
+            return;
+        } catch (BookingRuleException $e) {
+            $this->addError('time', $e->getMessage());
+
+            return;
+        }
+
+        return $this->redirect($notifier->manageUrl($new));
+    }
+
     public function cancelAppointment(AppointmentManager $manager, BookingNotifier $notifier): void
     {
         try {
@@ -133,13 +175,18 @@ new #[Layout('layouts::public'), Title('Tu turno')] class extends Component {
 }; ?>
 
 <div class="space-y-6">
-    @php $a = $this->appointment; $canceled = $a->status === \App\Enums\AppointmentStatus::Canceled; @endphp
+    @php $a = $this->appointment; $canceled = $a->status === \App\Enums\AppointmentStatus::Canceled; $postponed = $a->status === \App\Enums\AppointmentStatus::Postponed; @endphp
 
     <div class="rounded-2xl border {{ $canceled ? 'border-line' : 'border-lime/40' }} bg-surface p-5 space-y-4">
         @if ($canceled)
             <div>
                 <h1 class="text-2xl font-semibold tracking-tight" data-test="status">Turno cancelado</h1>
-                <p class="mt-1 text-sm text-muted">Este turno ya no está activo.</p>
+                <p class="mt-1 text-sm text-muted">{{ $this->canRebook ? 'Lamentamos el inconveniente. Puedes elegir una nueva hora.' : 'Este turno ya no está activo.' }}</p>
+            </div>
+        @elseif ($postponed)
+            <div>
+                <h1 class="text-2xl font-semibold tracking-tight" data-test="status">Tu turno se movió</h1>
+                <p class="mt-1 text-sm text-muted">Hola {{ $a->customer->name }}, el barbero tuvo un imprevisto. Esta es la nueva hora propuesta: ¿te sirve?</p>
             </div>
         @else
             <div>
@@ -164,43 +211,27 @@ new #[Layout('layouts::public'), Title('Tu turno')] class extends Component {
         <p class="rounded-xl bg-lime/10 p-3 text-sm" data-test="notice">{{ $notice }}</p>
     @endif
 
+    @if ($canceled && $this->canRebook)
+        @if (! $rescheduling)
+            <flux:button wire:click="startReschedule" variant="primary" class="w-full" data-test="rebook">Elegir nueva hora</flux:button>
+        @else
+            @include('partials.reschedule-picker', ['confirm' => 'confirmRebook', 'label' => 'Reservar nueva hora', 'days' => $this->days, 'timeSlots' => $this->timeSlots, 'date' => $date, 'time' => $time])
+        @endif
+    @endif
+
     @unless ($canceled)
         @if ($this->canChange)
             @if (! $rescheduling)
                 <div class="space-y-3">
-                    <flux:button wire:click="startReschedule" class="w-full" data-test="change">Cambiar hora</flux:button>
+                    @if ($postponed)
+                        <flux:button wire:click="confirmPostponed" variant="primary" class="w-full" data-test="confirm-postponed">Me sirve, confirmar</flux:button>
+                    @endif
+                    <flux:button wire:click="startReschedule" class="w-full" data-test="change">{{ $postponed ? 'Elegir otra hora' : 'Cambiar hora' }}</flux:button>
                     <flux:button wire:click="cancelAppointment" wire:confirm="¿Seguro que quieres cancelar tu turno?" variant="ghost" class="w-full text-brick" data-test="cancel">Cancelar turno</flux:button>
                     @error('cancel') <p class="text-sm text-brick">{{ $message }}</p> @enderror
                 </div>
             @else
-                <section class="space-y-4 rounded-xl border border-line bg-surface p-4" data-test="reschedule">
-                    <h2 class="font-semibold">Elige el nuevo día y hora</h2>
-                    <div class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-2">
-                        @foreach ($this->days as $d)
-                            <button type="button" wire:key="rd-{{ $d['date'] }}" wire:click="selectDate('{{ $d['date'] }}')"
-                                class="flex w-16 shrink-0 flex-col items-center rounded-xl border px-2 py-3 {{ $date === $d['date'] ? 'border-lime bg-lime text-lime-ink' : 'border-line bg-surface hover:border-lime' }}">
-                                <span class="text-xs uppercase">{{ $d['label'] }}</span>
-                                <span class="text-xl font-semibold leading-tight">{{ $d['day'] }}</span>
-                                <span class="text-xs">{{ $d['month'] }}</span>
-                            </button>
-                        @endforeach
-                    </div>
-                    @if ($date)
-                        <div class="grid grid-cols-4 gap-2">
-                            @foreach ($this->timeSlots as $t)
-                                <button type="button" wire:key="rt-{{ $t }}" wire:click="selectTime('{{ $t }}')"
-                                    class="rounded-lg border py-2 text-sm {{ $time === $t ? 'border-lime bg-lime text-lime-ink' : 'border-line bg-surface hover:border-lime' }}">
-                                    {{ \Carbon\Carbon::createFromFormat('H:i', $t)->format('g:i') }}
-                                </button>
-                            @endforeach
-                        </div>
-                    @endif
-                    @error('time') <p class="text-sm text-brick" data-test="time-error">{{ $message }}</p> @enderror
-                    <div class="flex gap-2">
-                        <flux:button wire:click="confirmReschedule" variant="primary" class="flex-1" :disabled="! $time" data-test="confirm-change">Confirmar cambio</flux:button>
-                        <flux:button wire:click="cancelReschedule">Volver</flux:button>
-                    </div>
-                </section>
+                @include('partials.reschedule-picker', ['confirm' => 'confirmReschedule', 'label' => 'Confirmar cambio', 'days' => $this->days, 'timeSlots' => $this->timeSlots, 'date' => $date, 'time' => $time])
             @endif
         @elseif ($a->status === \App\Enums\AppointmentStatus::Scheduled)
             <p class="rounded-xl border border-line bg-surface p-4 text-sm text-muted" data-test="locked">

@@ -26,6 +26,11 @@ class AppointmentManager
         $now = CarbonImmutable::instance($now ?? now());
         $limit = $this->settings->get('limite_cambio_cliente');
 
+        // Un turno pospuesto por el barbero se puede cambiar sin límite de tiempo.
+        if ($appointment->status === AppointmentStatus::Postponed) {
+            return $now <= CarbonImmutable::instance($appointment->ends_at);
+        }
+
         return $appointment->status === AppointmentStatus::Scheduled
             && $now <= CarbonImmutable::instance($appointment->starts_at)->subMinutes($limit);
     }
@@ -64,6 +69,7 @@ class AppointmentManager
                 'barber_id' => $barber->id,
                 'starts_at' => $newStart,
                 'ends_at' => $newStart->addMinutes($duration),
+                'status' => AppointmentStatus::Scheduled,
             ]);
 
             return $locked;
@@ -82,7 +88,7 @@ class AppointmentManager
     {
         $canceled = DB::transaction(function () use ($appointment, $reason) {
             $locked = Appointment::whereKey($appointment->id)->lockForUpdate()->firstOrFail();
-            if (! in_array($locked->status, [AppointmentStatus::Scheduled, AppointmentStatus::Queued], true)) {
+            if (! in_array($locked->status, [AppointmentStatus::Scheduled, AppointmentStatus::Postponed, AppointmentStatus::Queued], true)) {
                 throw new BookingRuleException('Este turno ya no se puede cancelar.');
             }
             $locked->update([
@@ -101,9 +107,45 @@ class AppointmentManager
         return $canceled;
     }
 
+    /** El cliente acepta la nueva hora que le propuso el barbero. */
+    public function confirmPostponed(Appointment $appointment, ?CarbonInterface $now = null): Appointment
+    {
+        return DB::transaction(function () use ($appointment, $now) {
+            $locked = Appointment::whereKey($appointment->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status !== AppointmentStatus::Postponed) {
+                throw new BookingRuleException('Este turno no está pendiente de confirmación.');
+            }
+            if (CarbonImmutable::instance($now ?? now()) > CarbonImmutable::instance($locked->ends_at)) {
+                throw new BookingRuleException('La hora propuesta ya pasó. Elige otra.');
+            }
+            $locked->update(['status' => AppointmentStatus::Scheduled]);
+
+            return $locked;
+        });
+    }
+
+    /**
+     * Reprograma una cita cancelada por el barbero (contingencia o cupo liberado):
+     * crea una cita nueva con los mismos servicios y el mismo cliente.
+     */
+    public function rebook(Appointment $canceled, CarbonInterface $newStart, ?CarbonInterface $now = null): Appointment
+    {
+        if ($canceled->status !== AppointmentStatus::Canceled || $canceled->canceled_by !== 'barbero') {
+            throw new BookingRuleException('Este turno no se puede reprogramar.');
+        }
+        $canceled->loadMissing('customer', 'services');
+
+        return app(AppointmentBooker::class)->book(
+            ['name' => $canceled->customer->name, 'phone' => $canceled->customer->phone],
+            $canceled->services->pluck('service_id')->all(),
+            $newStart,
+            now: $now,
+        );
+    }
+
     private function assertCanChange(Appointment $appointment, ?CarbonInterface $now): void
     {
-        if ($appointment->status !== AppointmentStatus::Scheduled) {
+        if (! in_array($appointment->status, [AppointmentStatus::Scheduled, AppointmentStatus::Postponed], true)) {
             throw new BookingRuleException('Esta cita ya no se puede modificar.');
         }
         if (! $this->customerCanChange($appointment, $now)) {
