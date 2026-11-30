@@ -7,9 +7,9 @@ use App\Exceptions\BookingRuleException;
 use App\Exceptions\SlotUnavailableException;
 use App\Models\Appointment;
 use App\Services\Availability\AvailabilityService;
+use App\Support\Tx;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
-use Illuminate\Support\Facades\DB;
 
 /** Cambios y cancelaciones iniciadas por el cliente (con su límite de tiempo). */
 class AppointmentManager
@@ -18,6 +18,7 @@ class AppointmentManager
         private readonly AvailabilityService $availability,
         private readonly SettingsService $settings,
         private readonly BookingNotifier $notifier,
+        private readonly WaitlistService $waitlist,
     ) {}
 
     /** ¿Todavía puede el cliente cambiar o cancelar esta cita? */
@@ -37,7 +38,7 @@ class AppointmentManager
 
     public function cancelByCustomer(Appointment $appointment, ?CarbonInterface $now = null): Appointment
     {
-        return DB::transaction(function () use ($appointment, $now) {
+        $canceled = Tx::run(function () use ($appointment, $now) {
             $locked = Appointment::whereKey($appointment->id)->lockForUpdate()->firstOrFail();
             $this->assertCanChange($locked, $now);
 
@@ -45,6 +46,10 @@ class AppointmentManager
 
             return $locked;
         });
+
+        $this->waitlist->offerFreedSlot($canceled->starts_at, $now);
+
+        return $canceled;
     }
 
     /**
@@ -55,9 +60,11 @@ class AppointmentManager
     {
         $newStart = CarbonImmutable::instance($newStart);
 
-        $result = DB::transaction(function () use ($appointment, $newStart, $now) {
+        $oldStart = null;
+        $result = Tx::run(function () use ($appointment, $newStart, $now, &$oldStart) {
             $locked = Appointment::whereKey($appointment->id)->lockForUpdate()->firstOrFail();
             $this->assertCanChange($locked, $now);
+            $oldStart = CarbonImmutable::instance($locked->starts_at);
             $duration = $locked->durationMinutes();
 
             $barber = $this->availability->pickBarber($newStart, $duration, $now, lock: true, ignoreAppointmentId: $locked->id);
@@ -76,6 +83,7 @@ class AppointmentManager
         });
 
         $this->notifier->rescheduled($result);
+        $this->waitlist->offerFreedSlot($oldStart, $now);
 
         return $result;
     }
@@ -86,7 +94,7 @@ class AppointmentManager
      */
     public function cancelByBarber(Appointment $appointment, ?string $reason = null, bool $notifyCustomer = false): Appointment
     {
-        $canceled = DB::transaction(function () use ($appointment, $reason) {
+        $canceled = Tx::run(function () use ($appointment, $reason) {
             $locked = Appointment::whereKey($appointment->id)->lockForUpdate()->firstOrFail();
             if (! in_array($locked->status, [AppointmentStatus::Scheduled, AppointmentStatus::Postponed, AppointmentStatus::Queued], true)) {
                 throw new BookingRuleException('Este turno ya no se puede cancelar.');
@@ -103,6 +111,7 @@ class AppointmentManager
         if ($notifyCustomer) {
             $this->notifier->canceled($canceled);
         }
+        $this->waitlist->offerFreedSlot($canceled->starts_at);
 
         return $canceled;
     }
@@ -110,7 +119,7 @@ class AppointmentManager
     /** El cliente acepta la nueva hora que le propuso el barbero. */
     public function confirmPostponed(Appointment $appointment, ?CarbonInterface $now = null): Appointment
     {
-        return DB::transaction(function () use ($appointment, $now) {
+        return Tx::run(function () use ($appointment, $now) {
             $locked = Appointment::whereKey($appointment->id)->lockForUpdate()->firstOrFail();
             if ($locked->status !== AppointmentStatus::Postponed) {
                 throw new BookingRuleException('Este turno no está pendiente de confirmación.');

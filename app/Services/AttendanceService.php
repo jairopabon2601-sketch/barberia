@@ -10,9 +10,9 @@ use App\Models\Appointment;
 use App\Models\Barber;
 use App\Models\Contingency;
 use App\Services\Queue\QueueScheduler;
+use App\Support\Tx;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Lo que hace el barbero en su turno: botón "Siguiente", atender, finalizar
@@ -106,7 +106,7 @@ class AttendanceService
     {
         $now = CarbonImmutable::instance($now ?? now());
 
-        return DB::transaction(function () use ($appointment, $now) {
+        return Tx::run(function () use ($appointment, $now) {
             Barber::whereKey($appointment->barber_id)->lockForUpdate()->first();
             $locked = Appointment::whereKey($appointment->id)->lockForUpdate()->firstOrFail();
 
@@ -140,7 +140,7 @@ class AttendanceService
             throw new BookingRuleException('El valor cobrado no puede ser negativo.');
         }
 
-        return DB::transaction(function () use ($appointment, $amount, $now) {
+        return Tx::run(function () use ($appointment, $amount, $now) {
             $locked = Appointment::whereKey($appointment->id)->lockForUpdate()->firstOrFail();
             if ($locked->status !== AppointmentStatus::InService) {
                 throw new BookingRuleException('Este turno no está en atención.');
@@ -168,7 +168,7 @@ class AttendanceService
         $now = CarbonImmutable::instance($now ?? now());
         $tolerance = (int) $this->settings->get('tolerancia_llegada');
 
-        return DB::transaction(function () use ($appointment, $now, $tolerance) {
+        return Tx::run(function () use ($appointment, $now, $tolerance) {
             $locked = Appointment::whereKey($appointment->id)->lockForUpdate()->firstOrFail();
             if ($locked->type !== AppointmentType::Booking || ! in_array($locked->status, [AppointmentStatus::Scheduled, AppointmentStatus::Postponed], true)) {
                 throw new BookingRuleException('Solo se puede marcar "no llegó" en una cita agendada.');

@@ -13,10 +13,10 @@ use App\Models\NotificationLog;
 use App\Models\Service;
 use App\Notifications\Notifier;
 use App\Services\Queue\QueueScheduler;
+use App\Support\Tx;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 
 /** Fila de clientes que llegan sin reserva. */
 class QueueService
@@ -44,7 +44,7 @@ class QueueService
         }
         $duration = (int) $services->sum('duration_minutes');
 
-        $entry = DB::transaction(function () use ($customer, $services, $duration, $barber, $now) {
+        $entry = Tx::run(function () use ($customer, $services, $duration, $barber, $now) {
             $candidates = $barber
                 ? Barber::active()->whereKey($barber->id)->lockForUpdate()->get()
                 : Barber::active()->orderBy('id')->lockForUpdate()->get();

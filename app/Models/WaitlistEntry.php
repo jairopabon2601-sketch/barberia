@@ -7,8 +7,9 @@ use App\Enums\WaitlistStatus;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['name', 'phone', 'date', 'slot', 'service_ids', 'duration_minutes', 'status', 'appointment_id'])]
+#[Fillable(['name', 'phone', 'date', 'slot', 'service_ids', 'duration_minutes', 'status', 'appointment_id', 'offer_id', 'notified_at'])]
 class WaitlistEntry extends Model
 {
     protected function casts(): array
@@ -19,7 +20,13 @@ class WaitlistEntry extends Model
             'status' => WaitlistStatus::class,
             'service_ids' => 'array',
             'duration_minutes' => 'integer',
+            'notified_at' => 'datetime',
         ];
+    }
+
+    public function offer(): BelongsTo
+    {
+        return $this->belongsTo(WaitlistOffer::class, 'offer_id');
     }
 
     /** Inscripciones vivas: esperando o avisadas, y cuyo día no ha terminado. */

@@ -26,6 +26,7 @@ class SettingsService
         'citas_activas_por_telefono' => ['default' => 1, 'label' => 'Citas activas por teléfono', 'unit' => 'citas', 'min' => 1],
         'limite_cambio_cliente' => ['default' => 120, 'label' => 'Límite para que el cliente cambie o cancele', 'unit' => 'min antes', 'min' => 0, 'help' => 'Minutos antes de la cita (120 = 2 horas).'],
         'avisos_por_cupo' => ['default' => 3, 'label' => 'Avisos por cupo liberado', 'unit' => 'personas', 'min' => 1, 'help' => 'A cuántas personas de la lista de espera se avisa.'],
+        'recordatorio_antes' => ['default' => 120, 'label' => 'Recordatorio previo a la cita', 'unit' => 'min antes', 'min' => 15, 'nullable' => true, 'help' => 'Cuánto antes se le recuerda su cita al cliente (120 = 2 horas). Vacío = no enviar recordatorios.'],
         'apertura_automatica_huecos' => ['default' => null, 'label' => 'Apertura automática de huecos', 'unit' => 'min antes', 'min' => 1, 'nullable' => true, 'help' => 'Vacío = desactivada. Si no, el hueco se abre a la web X minutos antes.'],
     ];
 

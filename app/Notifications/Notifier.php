@@ -16,12 +16,12 @@ class Notifier
     public function channel(): NotificationChannel
     {
         $driver = config('notifications.driver');
-        $class = config("notifications.drivers.$driver");
-        if (! $class) {
+        $factory = config("notifications.drivers.$driver");
+        if (! $factory) {
             throw new InvalidArgumentException("Driver de notificaciones desconocido: {$driver}");
         }
 
-        return app($class);
+        return app($factory);
     }
 
     public function send(string $type, ?string $phone, string $message, ?Appointment $appointment = null): ?NotificationLog

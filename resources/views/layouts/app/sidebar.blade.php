@@ -23,6 +23,7 @@
                         <flux:sidebar.item icon="users" :href="route('admin.barbers')" :current="request()->routeIs('admin.barbers')" wire:navigate>Barberos</flux:sidebar.item>
                         <flux:sidebar.item icon="clock" :href="route('admin.schedules')" :current="request()->routeIs('admin.schedules')" wire:navigate>Horarios</flux:sidebar.item>
                         <flux:sidebar.item icon="adjustments-horizontal" :href="route('admin.rules')" :current="request()->routeIs('admin.rules')" wire:navigate>Reglas</flux:sidebar.item>
+                        <flux:sidebar.item icon="chat-bubble-left-right" :href="route('admin.messages')" :current="request()->routeIs('admin.messages')" wire:navigate>Mensajes</flux:sidebar.item>
                     </flux:sidebar.group>
                 @endif
             </flux:sidebar.nav>

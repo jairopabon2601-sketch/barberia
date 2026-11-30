@@ -9,9 +9,9 @@ use App\Models\Barber;
 use App\Models\Contingency;
 use App\Models\GapOpening;
 use App\Models\Service;
+use App\Support\Tx;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Huecos libres entre citas que el barbero abre para reserva en la web.
@@ -23,6 +23,7 @@ class GapService
     public function __construct(
         private readonly ScheduleService $schedules,
         private readonly SettingsService $settings,
+        private readonly WaitlistService $waitlist,
     ) {}
 
     /**
@@ -68,7 +69,7 @@ class GapService
         $start = CarbonImmutable::instance($start);
         $end = CarbonImmutable::instance($end);
 
-        return DB::transaction(function () use ($barber, $start, $end, $automatic, $now) {
+        $opening = Tx::run(function () use ($barber, $start, $end, $automatic, $now) {
             Barber::whereKey($barber->id)->lockForUpdate()->first();
 
             $match = collect($this->freeIntervals($barber, $now))->first(
@@ -91,12 +92,17 @@ class GapService
                 'is_automatic' => $automatic,
             ]);
         });
+
+        // el hueco abierto se ofrece también a la lista de espera
+        $this->waitlist->offerFreedSlot($start, $now);
+
+        return $opening;
     }
 
     /** Cierra un hueco abierto, siempre que nadie lo haya reservado. */
     public function close(GapOpening $opening, ?CarbonInterface $now = null): GapOpening
     {
-        return DB::transaction(function () use ($opening, $now) {
+        return Tx::run(function () use ($opening, $now) {
             Barber::whereKey($opening->barber_id)->lockForUpdate()->first();
             $locked = GapOpening::whereKey($opening->id)->lockForUpdate()->firstOrFail();
 

@@ -10,10 +10,10 @@ use App\Models\Appointment;
 use App\Models\Barber;
 use App\Models\Contingency;
 use App\Services\Queue\QueueScheduler;
+use App\Support\Tx;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Contingencias de un barbero. Mientras una está activa el motor de
@@ -50,7 +50,7 @@ class ContingencyService
     {
         $now = CarbonImmutable::instance($now ?? now())->startOfMinute();
 
-        return DB::transaction(function () use ($barber, $reason, $now) {
+        return Tx::run(function () use ($barber, $reason, $now) {
             $this->lock($barber);
             $this->assertNoActive($barber, $now);
 
@@ -71,7 +71,7 @@ class ContingencyService
         }
         $barber = $contingency->barber;
 
-        [$changes, $minutes] = DB::transaction(function () use ($contingency, $barber, $now) {
+        [$changes, $minutes] = Tx::run(function () use ($contingency, $barber, $now) {
             $this->lock($barber);
             $locked = Contingency::whereKey($contingency->id)->lockForUpdate()->firstOrFail();
             if ($locked->ends_at) {
@@ -102,7 +102,7 @@ class ContingencyService
         $now = CarbonImmutable::instance($now ?? now())->startOfMinute();
         $end = $now->addMinutes($minutes);
 
-        [$contingency, $changes] = DB::transaction(function () use ($barber, $reason, $now, $end) {
+        [$contingency, $changes] = Tx::run(function () use ($barber, $reason, $now, $end) {
             $this->lock($barber);
             $this->assertNoActive($barber, $now);
             $contingency = $this->record($barber, ContingencyType::Postpone, $reason, $now, $end);
@@ -133,7 +133,7 @@ class ContingencyService
         $now = CarbonImmutable::instance($now ?? now())->startOfMinute();
         [$from, $to] = $this->dayWindow($date, $now);
 
-        [$contingency, $canceled] = DB::transaction(function () use ($barber, $reason, $from, $to, $now) {
+        [$contingency, $canceled] = Tx::run(function () use ($barber, $reason, $from, $to, $now) {
             $this->lock($barber);
             $this->assertNoActive($barber, $from > $now ? $from : $now, $to);
             $contingency = $this->record($barber, ContingencyType::CancelDay, $reason, $from, $to);

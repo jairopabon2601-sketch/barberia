@@ -110,7 +110,7 @@ it('notifyUpcoming envía cuando faltan 10 min o menos y no repite', function ()
     $primero = ($this->join)(null, null, 'Primero', null);
     ($this->join)(null, null, 'Segundo', '3001234567');
     app(AttendanceService::class)->start($primero, $this->now); // en atención 10:00-10:20 → el segundo, 10:25
-    NotificationLog::truncate();
+    NotificationLog::query()->delete();
 
     $at = fn (string $t) => CarbonImmutable::parse("2026-12-02 $t");
     expect($this->queue->notifyUpcoming($at('10:00')))->toBe(0)     // faltan 25

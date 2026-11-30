@@ -26,6 +26,12 @@ class BookingNotifier
         return $this->manageUrl($appointment, max($appointment->starts_at->copy()->addDay(), now()->addDays($days)));
     }
 
+    /** Recordatorio previo con enlace para cancelar o cambiar. */
+    public function reminder(Appointment $appointment): void
+    {
+        $this->send('cita_recordatorio', $appointment, 'Hola {name}, te recordamos tu cita en '.config('app.name').': {when} ({services}). Si no puedes venir, cancélala o cámbiala aquí para liberar el cupo: {url}');
+    }
+
     /** La pausa terminó y su cita se corrió (sin pedir confirmación). */
     public function shifted(Appointment $appointment, CarbonInterface $oldStart): void
     {

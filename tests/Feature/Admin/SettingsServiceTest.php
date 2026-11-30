@@ -13,6 +13,7 @@ it('devuelve los valores por defecto', function () {
         ->and($s->get('citas_activas_por_telefono'))->toBe(1)
         ->and($s->get('limite_cambio_cliente'))->toBe(120)
         ->and($s->get('avisos_por_cupo'))->toBe(3)
+        ->and($s->get('recordatorio_antes'))->toBe(120)
         ->and($s->get('apertura_automatica_huecos'))->toBeNull();
 });
 

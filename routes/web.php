@@ -16,4 +16,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::livewire('barberos', 'pages::admin.barbers')->name('barbers');
     Route::livewire('horarios', 'pages::admin.schedules')->name('schedules');
     Route::livewire('reglas', 'pages::admin.rules')->name('rules');
+    Route::livewire('mensajes', 'pages::admin.messages')->name('messages');
 });
+
+Route::livewire('lista-espera/{entry}', 'pages::waitlist-claim')->middleware('signed')->name('waitlist.claim');

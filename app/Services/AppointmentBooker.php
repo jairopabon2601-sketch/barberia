@@ -12,9 +12,9 @@ use App\Models\Barber;
 use App\Models\Customer;
 use App\Models\Service;
 use App\Services\Availability\AvailabilityService;
+use App\Support\Tx;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
-use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 /**
@@ -53,13 +53,7 @@ class AppointmentBooker
         $duration = (int) $services->sum('duration_minutes');
         $start = CarbonImmutable::instance($start);
 
-        // READ COMMITTED: tras bloquear, toda lectura ve lo último confirmado (evita el error 1020
-        // de MariaDB al mezclar lecturas con snapshot y lecturas con bloqueo).
-        if (DB::transactionLevel() === 0) {
-            DB::statement('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
-        }
-
-        $appointment = DB::transaction(function () use ($customer, $services, $duration, $start, $origin, $barber, $now) {
+        $appointment = Tx::run(function () use ($customer, $services, $duration, $start, $origin, $barber, $now) {
             $chosen = $barber
                 ? $this->lockedValid($barber, $start, $duration, $now)
                 : $this->availability->pickBarber($start, $duration, $now, lock: true);
