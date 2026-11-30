@@ -1,0 +1,18 @@
+<?php
+
+use Illuminate\Support\Facades\Route;
+
+Route::view('/', 'welcome')->name('home');
+
+Route::middleware(['auth'])->group(function () {
+    Route::view('dashboard', 'dashboard')->name('dashboard');
+});
+
+require __DIR__.'/settings.php';
+
+Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::livewire('servicios', 'pages::admin.services')->name('services');
+    Route::livewire('barberos', 'pages::admin.barbers')->name('barbers');
+    Route::livewire('horarios', 'pages::admin.schedules')->name('schedules');
+    Route::livewire('reglas', 'pages::admin.rules')->name('rules');
+});
