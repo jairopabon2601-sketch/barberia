@@ -74,12 +74,12 @@ new #[Title('Barberos')] class extends Component {
 
     <div class="space-y-3">
         @foreach ($this->barbers as $barber)
-            <div wire:key="barber-{{ $barber->id }}" class="flex items-center gap-3 rounded-xl border border-cream-dark bg-white/60 p-4 {{ $barber->is_active ? '' : 'opacity-60' }}">
+            <div wire:key="barber-{{ $barber->id }}" class="flex items-center gap-3 rounded-xl border border-line bg-surface p-4 {{ $barber->is_active ? '' : 'opacity-60' }}">
                 <div class="flex-1 min-w-0">
                     <div class="font-medium">{{ $barber->name }}
                         @if ($barber->user?->isAdmin()) <flux:badge size="sm" color="orange" class="ms-1">Administrador</flux:badge> @endif
                     </div>
-                    <div class="text-sm text-zinc-600 break-words">{{ $barber->user?->email }} · {{ $barber->hasOwnSchedule() ? 'Horario propio' : 'Horario general' }}</div>
+                    <div class="text-sm text-muted break-words">{{ $barber->user?->email }} · {{ $barber->hasOwnSchedule() ? 'Horario propio' : 'Horario general' }}</div>
                 </div>
                 <flux:switch :checked="$barber->is_active" wire:click="toggle({{ $barber->id }})" />
                 <flux:button size="sm" icon="pencil-square" wire:click="edit({{ $barber->id }})" aria-label="Editar" />

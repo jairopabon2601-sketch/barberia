@@ -95,7 +95,7 @@ new #[Title('Horarios')] class extends Component {
     </flux:select>
 
     @if ($this->inherits)
-        <div class="flex flex-wrap items-center gap-3 rounded-xl border border-copper/40 bg-copper/10 p-4 text-sm">
+        <div class="flex flex-wrap items-center gap-3 rounded-xl border border-lime/40 bg-lime/10 p-4 text-sm">
             <span class="flex-1">{{ $this->barber->name }} usa el horario general (abajo, solo lectura).</span>
             <flux:button size="sm" wire:click="customize">Personalizar horario</flux:button>
         </div>
@@ -103,7 +103,7 @@ new #[Title('Horarios')] class extends Component {
 
     <form wire:submit="save" class="space-y-3">
         @foreach (\App\Services\ScheduleService::WEEKDAYS as $day => $label)
-            <div wire:key="day-{{ $target }}-{{ $day }}" class="rounded-xl border border-cream-dark bg-white/60 p-4 space-y-2">
+            <div wire:key="day-{{ $target }}-{{ $day }}" class="rounded-xl border border-line bg-surface p-4 space-y-2">
                 <div class="flex items-center justify-between">
                     <span class="font-medium">{{ $label }}</span>
                     @if (empty($week[$day])) <flux:badge size="sm" color="zinc">Cerrado</flux:badge> @endif

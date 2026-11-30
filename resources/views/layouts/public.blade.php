@@ -1,18 +1,18 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="dark">
     <head>
         @include('partials.head')
     </head>
-    <body class="min-h-screen bg-cream text-ink antialiased">
-        <header class="border-b border-cream-dark">
+    <body class="min-h-screen bg-bg text-fg antialiased">
+        <header class="border-b border-line">
             <div class="mx-auto flex max-w-xl items-center justify-between px-4 py-4">
                 <a href="{{ route('home') }}" class="flex items-center gap-2 font-semibold tracking-tight">
-                    <span class="flex size-8 items-center justify-center rounded-md bg-ink text-cream">
+                    <span class="flex size-8 items-center justify-center rounded-md bg-lime text-lime-ink">
                         <x-app-logo-icon class="size-5 fill-current" />
                     </span>
                     {{ config('app.name') }}
                 </a>
-                <a href="{{ route('login') }}" class="text-xs text-zinc-500 hover:text-ink">Personal</a>
+                <a href="{{ route('login') }}" class="text-xs text-muted hover:text-fg">Personal</a>
             </div>
         </header>
         <main class="mx-auto w-full max-w-xl px-4 py-6">

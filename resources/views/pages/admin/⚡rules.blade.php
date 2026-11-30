@@ -37,7 +37,7 @@ new #[Title('Reglas')] class extends Component {
 
     <form wire:submit="save" class="space-y-4">
         @foreach (\App\Services\SettingsService::DEFINITIONS as $key => $def)
-            <div wire:key="rule-{{ $key }}" class="rounded-xl border border-cream-dark bg-white/60 p-4">
+            <div wire:key="rule-{{ $key }}" class="rounded-xl border border-line bg-surface p-4">
                 <flux:field>
                     <flux:label>{{ $def['label'] }}</flux:label>
                     <flux:input.group>

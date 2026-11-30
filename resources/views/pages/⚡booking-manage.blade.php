@@ -135,33 +135,33 @@ new #[Layout('layouts::public'), Title('Tu turno')] class extends Component {
 <div class="space-y-6">
     @php $a = $this->appointment; $canceled = $a->status === \App\Enums\AppointmentStatus::Canceled; @endphp
 
-    <div class="rounded-2xl border {{ $canceled ? 'border-zinc-300' : 'border-copper/40' }} bg-white/70 p-5 space-y-4">
+    <div class="rounded-2xl border {{ $canceled ? 'border-line' : 'border-lime/40' }} bg-surface p-5 space-y-4">
         @if ($canceled)
             <div>
                 <h1 class="text-2xl font-semibold tracking-tight" data-test="status">Turno cancelado</h1>
-                <p class="mt-1 text-sm text-zinc-600">Este turno ya no está activo.</p>
+                <p class="mt-1 text-sm text-muted">Este turno ya no está activo.</p>
             </div>
         @else
             <div>
-                <div class="mb-2 inline-flex size-10 items-center justify-center rounded-full bg-copper text-cream">
+                <div class="mb-2 inline-flex size-10 items-center justify-center rounded-full bg-lime text-lime-ink">
                     <svg class="size-5" viewBox="0 0 20 20" fill="currentColor"><path d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.6l7.3-7.3a1 1 0 0 1 1.4 0z"/></svg>
                 </div>
                 <h1 class="text-2xl font-semibold tracking-tight" data-test="status">¡Turno confirmado!</h1>
-                <p class="text-sm text-zinc-600">Hola {{ $a->customer->name }}, te esperamos.</p>
+                <p class="text-sm text-muted">Hola {{ $a->customer->name }}, te esperamos.</p>
             </div>
         @endif
 
-        <dl class="grid gap-3 border-t border-cream-dark pt-4 text-sm">
-            <div class="flex justify-between gap-4"><dt class="text-zinc-500">Día</dt><dd class="font-medium text-end" data-test="when">{{ $a->starts_at->translatedFormat('l j \d\e F') }}</dd></div>
-            <div class="flex justify-between gap-4"><dt class="text-zinc-500">Hora</dt><dd class="font-medium">{{ $a->starts_at->format('g:i a') }}</dd></div>
-            <div class="flex justify-between gap-4"><dt class="text-zinc-500">Barbero</dt><dd class="font-medium">{{ $a->barber->name }}</dd></div>
-            <div class="flex justify-between gap-4"><dt class="text-zinc-500">Servicios</dt><dd class="font-medium text-end">{{ $a->services->pluck('name')->join(', ') }}</dd></div>
-            <div class="flex justify-between gap-4"><dt class="text-zinc-500">Total</dt><dd class="font-semibold text-copper-dark">${{ number_format($a->services->sum('price'), 0, ',', '.') }}</dd></div>
+        <dl class="grid gap-3 border-t border-line pt-4 text-sm">
+            <div class="flex justify-between gap-4"><dt class="text-muted">Día</dt><dd class="font-medium text-end" data-test="when">{{ $a->starts_at->translatedFormat('l j \d\e F') }}</dd></div>
+            <div class="flex justify-between gap-4"><dt class="text-muted">Hora</dt><dd class="font-medium">{{ $a->starts_at->format('g:i a') }}</dd></div>
+            <div class="flex justify-between gap-4"><dt class="text-muted">Barbero</dt><dd class="font-medium">{{ $a->barber->name }}</dd></div>
+            <div class="flex justify-between gap-4"><dt class="text-muted">Servicios</dt><dd class="font-medium text-end">{{ $a->services->pluck('name')->join(', ') }}</dd></div>
+            <div class="flex justify-between gap-4"><dt class="text-muted">Total</dt><dd class="font-semibold text-lime">${{ number_format($a->services->sum('price'), 0, ',', '.') }}</dd></div>
         </dl>
     </div>
 
     @if ($notice)
-        <p class="rounded-xl bg-copper/10 p-3 text-sm" data-test="notice">{{ $notice }}</p>
+        <p class="rounded-xl bg-lime/10 p-3 text-sm" data-test="notice">{{ $notice }}</p>
     @endif
 
     @unless ($canceled)
@@ -173,12 +173,12 @@ new #[Layout('layouts::public'), Title('Tu turno')] class extends Component {
                     @error('cancel') <p class="text-sm text-brick">{{ $message }}</p> @enderror
                 </div>
             @else
-                <section class="space-y-4 rounded-xl border border-cream-dark bg-white/60 p-4" data-test="reschedule">
+                <section class="space-y-4 rounded-xl border border-line bg-surface p-4" data-test="reschedule">
                     <h2 class="font-semibold">Elige el nuevo día y hora</h2>
                     <div class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-2">
                         @foreach ($this->days as $d)
                             <button type="button" wire:key="rd-{{ $d['date'] }}" wire:click="selectDate('{{ $d['date'] }}')"
-                                class="flex w-16 shrink-0 flex-col items-center rounded-xl border px-2 py-3 {{ $date === $d['date'] ? 'border-ink bg-ink text-cream' : 'border-cream-dark bg-white/60 hover:border-copper' }}">
+                                class="flex w-16 shrink-0 flex-col items-center rounded-xl border px-2 py-3 {{ $date === $d['date'] ? 'border-lime bg-lime text-lime-ink' : 'border-line bg-surface hover:border-lime' }}">
                                 <span class="text-xs uppercase">{{ $d['label'] }}</span>
                                 <span class="text-xl font-semibold leading-tight">{{ $d['day'] }}</span>
                                 <span class="text-xs">{{ $d['month'] }}</span>
@@ -189,7 +189,7 @@ new #[Layout('layouts::public'), Title('Tu turno')] class extends Component {
                         <div class="grid grid-cols-4 gap-2">
                             @foreach ($this->timeSlots as $t)
                                 <button type="button" wire:key="rt-{{ $t }}" wire:click="selectTime('{{ $t }}')"
-                                    class="rounded-lg border py-2 text-sm {{ $time === $t ? 'border-ink bg-ink text-cream' : 'border-cream-dark bg-white/60 hover:border-copper' }}">
+                                    class="rounded-lg border py-2 text-sm {{ $time === $t ? 'border-lime bg-lime text-lime-ink' : 'border-line bg-surface hover:border-lime' }}">
                                     {{ \Carbon\Carbon::createFromFormat('H:i', $t)->format('g:i') }}
                                 </button>
                             @endforeach
@@ -203,7 +203,7 @@ new #[Layout('layouts::public'), Title('Tu turno')] class extends Component {
                 </section>
             @endif
         @elseif ($a->status === \App\Enums\AppointmentStatus::Scheduled)
-            <p class="rounded-xl border border-cream-dark bg-white/60 p-4 text-sm text-zinc-700" data-test="locked">
+            <p class="rounded-xl border border-line bg-surface p-4 text-sm text-muted" data-test="locked">
                 Ya no puedes cambiar ni cancelar por la web (falta muy poco para tu turno). Si necesitas hacer un cambio, comunícate con la barbería.
             </p>
         @endif

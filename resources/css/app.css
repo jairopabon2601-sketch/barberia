@@ -23,30 +23,33 @@
     --color-zinc-900: #171717;
     --color-zinc-950: #0a0a0a;
 
-    --color-cream: #f6efe2;
-    --color-cream-dark: #ebe1cd;
-    --color-copper: #b4693a;
-    --color-copper-dark: #8f4f28;
-    --color-brick: #a8402c;
-    --color-ink: #1b1613;
+    --color-bg: #0a0c0b;
+    --color-surface: #131615;
+    --color-surface-2: #1a1e1c;
+    --color-line: #262b28;
+    --color-fg: #f1f3ec;
+    --color-muted: #8d958f;
+    --color-lime: #c6f432;
+    --color-lime-ink: #11160a;
+    --color-brick: #ef6a57;
 
-    --color-accent: var(--color-neutral-800);
-    --color-accent-content: var(--color-neutral-800);
-    --color-accent-foreground: var(--color-white);
+    --color-accent: var(--color-lime);
+    --color-accent-content: var(--color-lime);
+    --color-accent-foreground: var(--color-lime-ink);
 }
 
 @layer theme {
     .dark {
-        --color-accent: var(--color-white);
-        --color-accent-content: var(--color-white);
-        --color-accent-foreground: var(--color-neutral-800);
+        --color-accent: var(--color-lime);
+        --color-accent-content: var(--color-lime);
+        --color-accent-foreground: var(--color-lime-ink);
     }
 }
 
 @layer base {
 
-    html { color-scheme: light; }
-    body { background-color: var(--color-cream); color: var(--color-ink); }
+    html { color-scheme: dark; }
+    body { background-color: var(--color-bg); color: var(--color-fg); }
 
     *,
     ::after,
