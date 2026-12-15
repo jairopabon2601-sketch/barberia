@@ -59,12 +59,11 @@ final class DayContext
 
         $contingencies = array_values(Contingency::query()
             ->where('barber_id', $barber->id)
-            ->where('starts_at', '<', $dayEnd)
-            ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', $dayStart))
+            ->overlapping($dayStart, $dayEnd)
             ->get()
             ->map(fn (Contingency $c) => [
                 'start' => CarbonImmutable::instance($c->starts_at),
-                'end' => $c->ends_at ? CarbonImmutable::instance($c->ends_at) : $dayEnd,
+                'end' => $c->effectiveEnd(),
             ])->all());
 
         $openGaps = array_values(GapOpening::query()

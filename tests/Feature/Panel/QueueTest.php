@@ -1,10 +1,13 @@
 <?php
 
+use App\Enums\AppointmentOrigin;
 use App\Enums\AppointmentStatus;
+use App\Enums\AppointmentType;
 use App\Exceptions\BookingRuleException;
 use App\Models\Appointment;
 use App\Models\Barber;
 use App\Models\Contingency;
+use App\Models\Customer;
 use App\Models\NotificationLog;
 use App\Models\Service;
 use App\Services\AppointmentManager;
@@ -126,4 +129,24 @@ it('liberar a alguien de la fila adelanta a los demás', function () {
 
     app(AppointmentManager::class)->cancelByBarber($a);
     expect(($this->times)($this->barber))->toBe(['10:00-10:20']);
+});
+
+// Revisión, falla 3: la fila de días anteriores nunca se cerraba.
+it('la fila de ayer no aparece hoy, no recibe avisos y se cierra de noche', function () {
+    $customer = Customer::factory()->create(['name' => 'Ayer', 'phone' => '3001234567']);
+    $ayer = Appointment::factory()->at('2026-12-01 18:00')->create([
+        'barber_id' => $this->barber->id, 'customer_id' => $customer->id,
+        'type' => AppointmentType::Queue, 'origin' => AppointmentOrigin::Local, 'status' => AppointmentStatus::Queued,
+    ]);
+    $hoy = ($this->join)();
+
+    expect($this->queue->entries($this->barber, $this->now)->pluck('appointment.id')->all())->toBe([$hoy->id])
+        ->and(($this->times)($this->barber))->toBe(['10:00-10:20'])
+        ->and(app(AttendanceService::class)->next($this->barber, $this->now)['appointment']?->id)->toBe($hoy->id)
+        ->and($this->queue->notifyUpcoming($this->now))->toBe(0);
+
+    expect($this->queue->closePastDays($this->now))->toBe(1)
+        ->and($ayer->fresh()->status)->toBe(AppointmentStatus::Canceled)
+        ->and($ayer->fresh()->canceled_by)->toBe('sistema')
+        ->and($hoy->fresh()->status)->toBe(AppointmentStatus::Queued);
 });

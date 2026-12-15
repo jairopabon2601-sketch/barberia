@@ -80,7 +80,7 @@ MAIL_FROM_ADDRESS=barberia@tu-dominio.com
 NOTIFICATIONS_DRIVER=log
 ```
 
-Con `log` los mensajes **no salen**: solo quedan registrados en *Administración → Mensajes*. Cuando tengas el proveedor, cambia el driver y completa sus variables (ver README). Si estás detrás de un proxy o balanceador (Cloudflare, etc.), configura los proxies de confianza para que Laravel detecte HTTPS.
+Con `log` los mensajes **no salen**: solo quedan registrados en *Administración → Mensajes*. Cuando tengas el proveedor, cambia el driver y completa sus variables (ver README). Con WhatsApp (`twilio_whatsapp` o `whatsapp_cloud`) cada tipo de mensaje sale como **plantilla aprobada**: crea y aprueba las 11 plantillas antes de activar el driver. Sus nombres, el idioma y el orden de las variables están en `config/notifications.php` (`WHATSAPP_TPL_*` para Meta, `TWILIO_TPL_*` con el Content SID para Twilio). Si estás detrás de un proxy o balanceador (Cloudflare, etc.), configura los proxies de confianza para que Laravel detecte HTTPS.
 
 ## 5. Tablas, datos iniciales y cachés
 
@@ -112,7 +112,7 @@ Comprueba `https://barberia.example.com/up` (debe responder 200).
 
 La app necesita **dos** cosas corriendo todo el tiempo; sin ellas fallan los mensajes, los recordatorios y los avisos de la fila.
 
-**a) Scheduler** (recordatorios, avisos de la fila, apertura automática de huecos, vencimiento de ofertas e inscripciones). Un cron cada minuto — ver [`deploy/crontab.example`](../deploy/crontab.example):
+**a) Scheduler** (recordatorios, avisos de la fila, apertura automática de huecos, vencimiento de ofertas e inscripciones, y a las 00:01 el cierre de la fila del día anterior y de las pausas que nadie reanudó). Un cron cada minuto — ver [`deploy/crontab.example`](../deploy/crontab.example):
 
 ```bash
 sudo crontab -u www-data -e

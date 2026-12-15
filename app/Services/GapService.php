@@ -192,10 +192,9 @@ class GapService
             });
 
         Contingency::where('barber_id', $barber->id)
-            ->where('starts_at', '<', $day->addDay())
-            ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', $day))->get()
-            ->each(function (Contingency $c) use (&$blocks, $day) {
-                $blocks[] = ['start' => CarbonImmutable::instance($c->starts_at), 'end' => $c->ends_at ? CarbonImmutable::instance($c->ends_at) : $day->addDay()];
+            ->overlapping($day, $day->addDay())->get()
+            ->each(function (Contingency $c) use (&$blocks) {
+                $blocks[] = ['start' => CarbonImmutable::instance($c->starts_at), 'end' => $c->effectiveEnd()];
             });
 
         return $blocks;

@@ -11,7 +11,8 @@ class LogChannel implements NotificationChannel
         return 'log';
     }
 
-    public function send(string $to, string $message): void
+    /** @param list<string> $params */
+    public function send(string $to, string $message, string $type = '', array $params = []): void
     {
         Log::info("[mensaje a {$to}] {$message}");
     }

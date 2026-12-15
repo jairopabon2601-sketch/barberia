@@ -63,15 +63,13 @@ class AttendanceService
             ->first();
 
         $queue = $this->base($barber)
-            ->where('type', AppointmentType::Queue->value)
-            ->where('status', AppointmentStatus::Queued->value)
+            ->queuedOn($now)
             ->orderBy('id')
             ->get();
         $waiting = $queue->count();
 
         $paused = Contingency::where('barber_id', $barber->id)
-            ->where('starts_at', '<=', $now)
-            ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', $now))
+            ->activeAt($now)
             ->exists();
         if ($paused) {
             return $this->result('paused', null, false, $this->pausedMessage($barber, $now), $nextCita, $waiting);
@@ -185,8 +183,7 @@ class AttendanceService
 
     private function pausedMessage(Barber $barber, CarbonImmutable $now): string
     {
-        $c = Contingency::where('barber_id', $barber->id)->where('starts_at', '<=', $now)
-            ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', $now))->latest('starts_at')->first();
+        $c = Contingency::where('barber_id', $barber->id)->activeAt($now)->latest('starts_at')->first();
 
         return match ($c?->type) {
             ContingencyType::Pause => 'Pausa activa desde las '.$c->starts_at->format('g:i a').'. Al reanudar se corren los turnos.',

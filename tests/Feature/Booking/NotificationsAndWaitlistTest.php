@@ -44,7 +44,7 @@ describe('notificaciones', function () {
                 return 'roto';
             }
 
-            public function send(string $to, string $message): void
+            public function send(string $to, string $message, string $type = '', array $params = []): void
             {
                 throw new RuntimeException('proveedor caído');
             }

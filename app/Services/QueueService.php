@@ -90,6 +90,7 @@ class QueueService
             $entry->customer->phone,
             "Hola {$entry->customer->name}, quedaste en la fila de ".config('app.name').". Puesto {$info['position']}, hora estimada: {$info['start']->format('g:i a')}. Te avisamos cuando se acerque tu turno.",
             $entry,
+            [$entry->customer->name, (string) $info['position'], $info['start']->format('g:i a')],
         );
 
         return $entry;
@@ -108,8 +109,7 @@ class QueueService
         return Appointment::query()
             ->with(['customer', 'services'])
             ->where('barber_id', $barber->id)
-            ->where('type', AppointmentType::Queue->value)
-            ->where('status', AppointmentStatus::Queued->value)
+            ->queuedOn($now)
             ->orderBy('id')
             ->get()
             ->values()
@@ -119,6 +119,25 @@ class QueueService
                 'start' => $plan['slots'][$a->id]['start'] ?? CarbonImmutable::instance($a->starts_at),
                 'end' => $plan['slots'][$a->id]['end'] ?? CarbonImmutable::instance($a->ends_at),
                 'fits_today' => isset($plan['slots'][$a->id]),
+            ]);
+    }
+
+    /**
+     * Cierra la fila de los días anteriores: quien seguía en espera queda
+     * cancelado por el sistema, sin mensaje. Corre poco después de medianoche.
+     */
+    public function closePastDays(?CarbonInterface $now = null): int
+    {
+        $today = CarbonImmutable::instance($now ?? now())->startOfDay();
+
+        return Appointment::query()
+            ->where('type', AppointmentType::Queue->value)
+            ->where('status', AppointmentStatus::Queued->value)
+            ->where('starts_at', '<', $today)
+            ->update([
+                'status' => AppointmentStatus::Canceled->value,
+                'canceled_by' => 'sistema',
+                'cancel_reason' => 'La fila se cerró al final del día',
             ]);
     }
 
@@ -146,6 +165,7 @@ class QueueService
                     $a->customer->phone,
                     "Hola {$a->customer->name}, tu turno en ".config('app.name')." es en unos {$minutes} minutos (aprox. {$e['start']->format('g:i a')}). Ve acercándote.",
                     $a,
+                    [$a->customer->name, (string) $minutes, $e['start']->format('g:i a')],
                 );
                 $sent++;
             }

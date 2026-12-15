@@ -7,7 +7,7 @@ use App\Http\Resources\Presenter;
 use App\Models\GapOpening;
 use App\Services\BarberAccess;
 use App\Services\GapService;
-use Carbon\CarbonImmutable;
+use App\Support\LocalTime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -18,7 +18,7 @@ class GapController extends Controller
         $data = $request->validate(['starts_at' => ['required', 'date'], 'ends_at' => ['required', 'date', 'after:starts_at'], 'barber_id' => ['nullable', 'integer']]);
         $barber = $access->resolve($request->user(), $data['barber_id'] ?? null);
 
-        $opening = $gaps->open($barber, CarbonImmutable::parse($data['starts_at']), CarbonImmutable::parse($data['ends_at']));
+        $opening = $gaps->open($barber, LocalTime::parse($data['starts_at']), LocalTime::parse($data['ends_at']));
 
         return response()->json(['data' => Presenter::opening($opening)], 201);
     }

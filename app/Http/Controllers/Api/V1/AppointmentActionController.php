@@ -8,6 +8,7 @@ use App\Models\Appointment;
 use App\Services\AppointmentManager;
 use App\Services\AttendanceService;
 use App\Services\BarberAccess;
+use App\Support\LocalTime;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -63,7 +64,7 @@ class AppointmentActionController extends Controller
         $this->authorizeFor($request, $appointment);
         $data = $request->validate(['starts_at' => ['required', 'date'], 'notify' => ['nullable', 'boolean']]);
 
-        return $this->respond($manager->moveByBarber($appointment, CarbonImmutable::parse($data['starts_at']), (bool) ($data['notify'] ?? true)));
+        return $this->respond($manager->moveByBarber($appointment, LocalTime::parse($data['starts_at']), (bool) ($data['notify'] ?? true)));
     }
 
     private function authorizeFor(Request $request, Appointment $appointment): void

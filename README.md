@@ -124,7 +124,7 @@ Se elige con `NOTIFICATIONS_DRIVER` en `.env`:
 
 Los envíos van por **cola** (3 reintentos) y cada uno queda en **Administración → Mensajes** con su estado y un botón "Reintentar". Los celulares de 10 dígitos se convierten a formato internacional con `NOTIFICATIONS_COUNTRY_CODE` (57).
 
-> **WhatsApp:** los mensajes que inicia el negocio fuera de las 24 h posteriores a la última respuesta del cliente exigen **plantillas aprobadas** por el proveedor. Los drivers actuales envían texto libre; con WhatsApp real hay que aprobar plantillas o usar SMS.
+> **WhatsApp:** los mensajes que inicia el negocio fuera de las 24 h posteriores a la última respuesta del cliente exigen **plantillas aprobadas** por el proveedor. Los drivers de WhatsApp mandan la plantilla de cada tipo de mensaje (11 en total: `cita_confirmada`, `cita_cambiada`, `cita_recordatorio`, `cita_corrida`, `cita_pospuesta`, `cita_cancelada_contingencia`, `cita_cancelada`, `fila_anotado`, `fila_turno_cerca`, `espera_oferta`, `espera_tomado`). Los nombres, el idioma y el orden de las variables se configuran en `config/notifications.php` (`WHATSAPP_TPL_*` para Meta, `TWILIO_TPL_*` para el Content SID de Twilio). SMS sigue mandando texto libre.
 
 ## Tareas programadas y cola
 

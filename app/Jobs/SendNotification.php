@@ -31,7 +31,7 @@ class SendNotification implements ShouldQueue
 
         $channel = $notifier->channel();
         try {
-            $channel->send($log->recipient, $log->message);
+            $channel->send($log->recipient, $log->message, $log->type, $log->template_params ?? []);
         } catch (Throwable $e) {
             $log->update(['status' => 'fallido', 'error' => mb_substr($e->getMessage(), 0, 500)]);
             throw $e;

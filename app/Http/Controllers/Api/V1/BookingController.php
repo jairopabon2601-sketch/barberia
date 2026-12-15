@@ -7,7 +7,7 @@ use App\Http\Resources\Presenter;
 use App\Rules\ColombianMobile;
 use App\Services\AppointmentBooker;
 use App\Services\BookingNotifier;
-use Carbon\CarbonImmutable;
+use App\Support\LocalTime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -27,7 +27,7 @@ class BookingController extends Controller
         $appointment = $booker->book(
             ['name' => trim($data['name']), 'phone' => $data['phone']],
             array_values(array_map('intval', $data['service_ids'])),
-            CarbonImmutable::parse($data['starts_at']),
+            LocalTime::parse($data['starts_at']),
         );
 
         return response()->json(['data' => Presenter::appointment($appointment), 'links' => $notifier->apiLinks($appointment)], 201);

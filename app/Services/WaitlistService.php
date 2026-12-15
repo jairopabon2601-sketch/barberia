@@ -128,6 +128,8 @@ class WaitlistService
                 'espera_oferta',
                 $entry->phone,
                 "Hola {$entry->name}, se liberó un cupo en ".config('app.name').': '.$this->when($start).'. El primero que confirme se queda con el turno: '.$this->claimUrl($entry),
+                null,
+                [$entry->name, $this->when($start), $this->claimUrl($entry)],
             );
         }
 
@@ -197,6 +199,8 @@ class WaitlistService
                 'espera_tomado',
                 $other->phone,
                 "Hola {$other->name}, el cupo de ".$this->when($slotStart).' ya fue tomado. Seguimos atentos: si se libera otro, te avisamos.',
+                null,
+                [$other->name, $this->when($slotStart)],
             );
         }
 

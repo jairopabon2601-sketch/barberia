@@ -40,8 +40,7 @@ class ContingencyService
         $now = CarbonImmutable::instance($now ?? now());
 
         return Contingency::where('barber_id', $barber->id)
-            ->where('starts_at', '<=', $now)
-            ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', $now))
+            ->activeAt($now)
             ->latest('starts_at')->first();
     }
 
@@ -76,6 +75,14 @@ class ContingencyService
             $locked = Contingency::whereKey($contingency->id)->lockForUpdate()->firstOrFail();
             if ($locked->ends_at) {
                 throw new BookingRuleException('Esa pausa ya no está activa.');
+            }
+            if (CarbonImmutable::instance($locked->starts_at) < $now->startOfDay()) {
+                // Pausa de un día anterior que nadie reanudó: se cierra al final de
+                // ese día y no se corre nada (esas citas ya pasaron).
+                $end = $locked->effectiveEnd();
+                $locked->update(['ends_at' => $end]);
+
+                return [['moved' => collect(), 'canceled' => collect()], (int) CarbonImmutable::instance($locked->starts_at)->diffInMinutes($end, true)];
             }
             $locked->update(['ends_at' => $now]);
             $changes = $this->reflow($barber, CarbonImmutable::instance($locked->starts_at), $now, pending: false);
@@ -113,6 +120,28 @@ class ContingencyService
         $this->announce($changes, 'postponed');
 
         return ['contingency' => $contingency, 'moved' => $changes['moved']->count(), 'canceled' => $changes['canceled']->count()];
+    }
+
+    /**
+     * Cierra las pausas que quedaron abiertas de días anteriores (el barbero no
+     * tocó Reanudar). Cada una termina al final del día en que empezó. Corre en
+     * una tarea programada poco después de medianoche.
+     */
+    public function closeStalePauses(?CarbonInterface $now = null): int
+    {
+        $today = CarbonImmutable::instance($now ?? now())->startOfDay();
+        $closed = 0;
+
+        Contingency::where('type', ContingencyType::Pause->value)
+            ->whereNull('ends_at')
+            ->where('starts_at', '<', $today)
+            ->get()
+            ->each(function (Contingency $c) use (&$closed) {
+                $c->update(['ends_at' => $c->effectiveEnd()]);
+                $closed++;
+            });
+
+        return $closed;
     }
 
     /** Cuántos turnos se cancelarían (para mostrar antes de confirmar). */
@@ -245,6 +274,7 @@ class ContingencyService
 
     /**
      * Citas y fila que se cancelarían: todo lo pendiente del barbero en la ventana.
+     * La fila solo es del día de hoy, así que al cancelar un día futuro no se toca.
      *
      * @return Collection<int, Appointment>
      */
@@ -255,7 +285,7 @@ class ContingencyService
             ->whereIn('status', [AppointmentStatus::Scheduled->value, AppointmentStatus::Postponed->value, AppointmentStatus::Queued->value])
             ->where(fn ($q) => $q
                 ->where(fn ($q) => $q->where('type', AppointmentType::Booking->value)->where('starts_at', '>=', $from)->where('starts_at', '<', $to))
-                ->orWhere('type', AppointmentType::Queue->value))
+                ->orWhere(fn ($q) => $q->queuedOn($from)))
             ->lockForUpdate()
             ->get();
     }
@@ -268,8 +298,7 @@ class ContingencyService
     private function assertNoActive(Barber $barber, CarbonImmutable $from, ?CarbonImmutable $to = null): void
     {
         $overlap = Contingency::where('barber_id', $barber->id)
-            ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', $from))
-            ->when($to, fn ($q) => $q->where('starts_at', '<', $to))
+            ->overlapping($from, $to)
             ->exists();
         if ($overlap) {
             throw new BookingRuleException('Ya hay una contingencia activa para ese momento.');

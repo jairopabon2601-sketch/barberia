@@ -71,6 +71,20 @@ describe('reservar', function () {
         expect(Appointment::count())->toBe(0);
     });
 
+    // Revisión, falla 5: una hora en otra zona horaria se guardaba corrida.
+    it('convierte a la hora de Bogotá una hora que llega en otra zona horaria', function () {
+        $r = ($this->book)(['starts_at' => '2026-12-02T15:00:00Z'])->assertCreated();
+        expect($r->json('data.starts_at'))->toBe('2026-12-02T10:00:00-05:00')
+            ->and(Appointment::firstOrFail()->starts_at->format('Y-m-d H:i'))->toBe('2026-12-02 10:00');
+    });
+
+    it('una hora en UTC no queda encima de otra cita', function () {
+        ($this->book)(['starts_at' => '2026-12-02T15:00:00-05:00'])->assertCreated();
+        ($this->book)(['name' => 'Otra', 'phone' => '3110000000', 'starts_at' => '2026-12-02T15:00:00Z'])->assertCreated();
+
+        expect(Appointment::orderBy('starts_at')->get()->map(fn ($a) => $a->starts_at->format('H:i'))->all())->toBe(['10:00', '15:00']);
+    });
+
     it('responde 409 si la hora ya no está disponible', function () {
         ($this->book)()->assertCreated();
         ($this->book)(['name' => 'Otra', 'phone' => '3110000000'])->assertStatus(409)->assertJsonPath('message', 'Esa hora ya no está disponible. Por favor elige otra.');

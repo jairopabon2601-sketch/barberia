@@ -24,7 +24,10 @@ class Notifier
         return app($factory);
     }
 
-    public function send(string $type, ?string $phone, string $message, ?Appointment $appointment = null): ?NotificationLog
+    /**
+     * @param  list<string>  $params  variables de la plantilla de WhatsApp, en el orden {{1}}, {{2}}...
+     */
+    public function send(string $type, ?string $phone, string $message, ?Appointment $appointment = null, array $params = []): ?NotificationLog
     {
         if (! $phone) {
             return null; // el cliente no dejó teléfono/WhatsApp
@@ -35,6 +38,7 @@ class Notifier
             'channel' => $this->channel()->name(),
             'recipient' => $phone,
             'message' => $message,
+            'template_params' => array_values(array_map('strval', $params)),
             'status' => 'pendiente',
             'appointment_id' => $appointment?->id,
         ]);

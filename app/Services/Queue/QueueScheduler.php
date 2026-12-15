@@ -3,7 +3,6 @@
 namespace App\Services\Queue;
 
 use App\Enums\AppointmentStatus;
-use App\Enums\AppointmentType;
 use App\Models\Appointment;
 use App\Models\Barber;
 use App\Models\Contingency;
@@ -40,8 +39,7 @@ class QueueScheduler
 
         $queue = Appointment::query()
             ->where('barber_id', $barber->id)
-            ->where('type', AppointmentType::Queue->value)
-            ->where('status', AppointmentStatus::Queued->value)
+            ->queuedOn($day)
             ->orderBy('id')
             ->get();
 
@@ -118,13 +116,12 @@ class QueueScheduler
 
         Contingency::query()
             ->where('barber_id', $barber->id)
-            ->where('starts_at', '<', $day->addDay())
-            ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', $day))
+            ->overlapping($day, $day->addDay())
             ->get()
-            ->each(function (Contingency $c) use (&$blocks, $day) {
+            ->each(function (Contingency $c) use (&$blocks) {
                 $blocks[] = [
                     'start' => CarbonImmutable::instance($c->starts_at),
-                    'end' => $c->ends_at ? CarbonImmutable::instance($c->ends_at) : $day->addDay(),
+                    'end' => $c->effectiveEnd(),
                 ];
             });
 

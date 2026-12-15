@@ -8,6 +8,7 @@ use App\Models\Appointment;
 use App\Services\AppointmentManager;
 use App\Services\Availability\AvailabilityService;
 use App\Services\BookingNotifier;
+use App\Support\LocalTime;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -39,7 +40,7 @@ class ManageBookingController extends Controller
     {
         $data = $request->validate(['starts_at' => ['required', 'date']]);
 
-        return response()->json(['data' => Presenter::appointment($manager->reschedule($appointment, CarbonImmutable::parse($data['starts_at'])))]);
+        return response()->json(['data' => Presenter::appointment($manager->reschedule($appointment, LocalTime::parse($data['starts_at'])))]);
     }
 
     public function cancel(Appointment $appointment, AppointmentManager $manager, BookingNotifier $notifier): JsonResponse
@@ -59,7 +60,7 @@ class ManageBookingController extends Controller
     public function rebook(Request $request, Appointment $appointment, AppointmentManager $manager, BookingNotifier $notifier): JsonResponse
     {
         $data = $request->validate(['starts_at' => ['required', 'date']]);
-        $new = $manager->rebook($appointment, CarbonImmutable::parse($data['starts_at']));
+        $new = $manager->rebook($appointment, LocalTime::parse($data['starts_at']));
 
         return response()->json(['data' => Presenter::appointment($new), 'links' => $notifier->apiLinks($new)], 201);
     }
