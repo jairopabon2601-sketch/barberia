@@ -154,6 +154,41 @@ describe('pausar', function () {
         $this->svc->resume($pause, ($this->at)('10:05'));
         expect(($this->valid)('15:00'))->toBeTrue();
     });
+
+    // Revisión, falla 1: una pausa sin reanudar bloqueaba todos los días siguientes.
+    it('una pausa sin reanudar bloquea el resto de su día pero no el día siguiente', function () {
+        $this->svc->pause($this->barber, null, ($this->at)('18:00'));
+        expect(($this->valid)('18:30'))->toBeFalse();
+
+        Carbon::setTestNow('2026-12-03 08:00');
+        expect(($this->valid)('10:00', '2026-12-03'))->toBeTrue()
+            ->and($this->svc->active($this->barber, ($this->at)('08:00', '2026-12-03')))->toBeNull();
+
+        $nueva = $this->svc->pause($this->barber, null, ($this->at)('10:00', '2026-12-03'));
+        expect($nueva->starts_at->format('Y-m-d H:i'))->toBe('2026-12-03 10:00');
+    });
+
+    it('cierra de noche las pausas que quedaron abiertas de días anteriores', function () {
+        $vieja = $this->svc->pause($this->barber, null, ($this->at)('18:00'));
+        $otro = Barber::factory()->create();
+        $deHoy = $this->svc->pause($otro, null, ($this->at)('00:00', '2026-12-03'));
+
+        expect($this->svc->closeStalePauses(($this->at)('00:01', '2026-12-03')))->toBe(1)
+            ->and($vieja->fresh()->ends_at->format('Y-m-d H:i'))->toBe('2026-12-03 00:00')
+            ->and($deHoy->fresh()->ends_at)->toBeNull();
+    });
+
+    it('reanudar una pausa de un día anterior la cierra al final de ese día sin mover citas', function () {
+        $manana = ($this->cita)('10:00', 20, '2026-12-03');
+        $pause = $this->svc->pause($this->barber, null, ($this->at)('18:00'));
+
+        $r = $this->svc->resume($pause, ($this->at)('09:00', '2026-12-03'));
+
+        expect($r['moved'])->toBe(0)->and($r['canceled'])->toBe(0)
+            ->and($pause->fresh()->ends_at->format('Y-m-d H:i'))->toBe('2026-12-03 00:00')
+            ->and(($this->starts)($manana))->toBe(['10:00'])
+            ->and($manana->fresh()->status)->toBe(AppointmentStatus::Scheduled);
+    });
 });
 
 describe('posponer', function () {
@@ -271,6 +306,20 @@ describe('cancelar el día', function () {
         expect($r['canceled'])->toBe(1)->and($manana->fresh()->status)->toBe(AppointmentStatus::Canceled)->and($hoy->fresh()->status)->toBe(AppointmentStatus::Scheduled)
             ->and($r['contingency']->starts_at->format('Y-m-d H:i'))->toBe('2026-12-03 00:00');
         expect(($this->valid)('11:00', '2026-12-03'))->toBeFalse();
+    });
+
+    // Revisión, falla 2: cancelar un día futuro cancelaba y avisaba a la fila de hoy.
+    it('cancelar un día futuro no cancela ni avisa a la fila de hoy', function () {
+        $fila = app(QueueService::class)->join(['name' => 'Fila', 'phone' => '3001234567'], [$this->corte->id], $this->barber, ($this->at)('10:00'));
+        $manana = ($this->cita)('11:00', 20, '2026-12-03');
+        expect($this->svc->previewCancelDay($this->barber, ($this->at)('00:00', '2026-12-03'), ($this->at)('10:00')))->toBe(1);
+
+        $r = $this->svc->cancelDay($this->barber, ($this->at)('00:00', '2026-12-03'), null, ($this->at)('10:00'));
+
+        expect($r['canceled'])->toBe(1)
+            ->and($manana->fresh()->status)->toBe(AppointmentStatus::Canceled)
+            ->and($fila->fresh()->status)->toBe(AppointmentStatus::Queued)
+            ->and(NotificationLog::where('appointment_id', $fila->id)->where('type', 'cita_cancelada_contingencia')->exists())->toBeFalse();
     });
 
     it('muestra cuántos turnos se cancelarían antes de confirmar', function () {

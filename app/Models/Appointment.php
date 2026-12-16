@@ -5,6 +5,8 @@ namespace App\Models;
 use App\Enums\AppointmentOrigin;
 use App\Enums\AppointmentStatus;
 use App\Enums\AppointmentType;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Database\Factories\AppointmentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -98,6 +100,24 @@ class Appointment extends Model
         return $query->occupying()->where(fn ($q) => $q
             ->where('type', AppointmentType::Booking->value)
             ->orWhere('status', AppointmentStatus::InService->value));
+    }
+
+    /**
+     * Personas en espera en la fila del día de $day. La fila es de un solo día:
+     * quien quedó en la fila de un día anterior no aparece en la de hoy.
+     *
+     * @param  Builder<Appointment>  $query
+     * @return Builder<Appointment>
+     */
+    public function scopeQueuedOn(Builder $query, CarbonInterface $day): Builder
+    {
+        $dayStart = CarbonImmutable::instance($day)->startOfDay();
+
+        return $query
+            ->where('type', AppointmentType::Queue->value)
+            ->where('status', AppointmentStatus::Queued->value)
+            ->where('starts_at', '>=', $dayStart)
+            ->where('starts_at', '<', $dayStart->addDay());
     }
 
     public function durationMinutes(): int
