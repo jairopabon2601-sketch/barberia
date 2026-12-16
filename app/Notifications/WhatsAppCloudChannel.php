@@ -30,7 +30,7 @@ class WhatsAppCloudChannel implements NotificationChannel
         if ($params !== []) {
             $template['components'] = [[
                 'type' => 'body',
-                'parameters' => array_map(fn (string $p) => ['type' => 'text', 'text' => $p], array_values($params)),
+                'parameters' => array_map(fn (string $p) => ['type' => 'text', 'text' => $p], $params),
             ]];
         }
 

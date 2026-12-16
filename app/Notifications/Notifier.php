@@ -38,7 +38,7 @@ class Notifier
             'channel' => $this->channel()->name(),
             'recipient' => $phone,
             'message' => $message,
-            'template_params' => array_values(array_map('strval', $params)),
+            'template_params' => array_map('strval', $params),
             'status' => 'pendiente',
             'appointment_id' => $appointment?->id,
         ]);

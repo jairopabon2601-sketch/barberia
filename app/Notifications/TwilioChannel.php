@@ -37,7 +37,7 @@ class TwilioChannel implements NotificationChannel
             $payload['ContentSid'] = WhatsAppTemplates::twilioSid($type);
             if ($params !== []) {
                 $variables = [];
-                foreach (array_values($params) as $i => $p) {
+                foreach ($params as $i => $p) {
                     $variables[(string) ($i + 1)] = $p;
                 }
                 $payload['ContentVariables'] = (string) json_encode($variables, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

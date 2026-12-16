@@ -111,7 +111,7 @@ class BookingNotifier
     {
         preg_match_all('/\{[a-z]+\}/', $template, $matches);
 
-        return array_values(array_map(fn (string $key) => (string) ($values[$key] ?? ''), $matches[0]));
+        return array_map(fn (string $key) => (string) ($values[$key] ?? ''), $matches[0]);
     }
 
     private function when(Appointment $appointment): string
